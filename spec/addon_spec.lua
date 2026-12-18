@@ -15,9 +15,11 @@ local function setup(opts)
     items = ITEMS,
     noItemButtonType = opts.noItemButtonType,
     combined = opts.combined,
+    reagentBag = opts.reagentBag,
     bags = {
       [0] = { size = 4, items = { [1] = H.info(1), [2] = H.info(2, { isBound = true }), [4] = H.info(3) } },
       [1] = { size = 3, family = 32, name = "Herb Bag", items = { [2] = H.info(4) } },
+      [5] = opts.reagentBag and { size = 4, family = 0, name = "Sac de composants", items = { [1] = H.info(4) } } or nil,
     },
   })
   H.fire("ADDON_LOADED", "ForeverBags")
@@ -128,6 +130,17 @@ describe("ForeverBags", function()
     ToggleAllBags(); H.runTimers()
     ns.UI.frame:Hide() -- Escape
     assert.is_false(ContainerFrameCombinedBags:IsShown())
+  end)
+
+  it("shows the reagent bag as its own category and hides its game window", function()
+    local ns = setup({ combined = true, reagentBag = true })
+    ToggleAllBags(); H.runTimers()
+    assert.same({ "quest", "gear_bound", "bag:Herb Bag", "bag:Sac de composants", "trash", "empty" }, keys(ns))
+    assert.equal(4, #ns.UI.cats[4].slots)
+    assert.equal(0, ContainerFrame2._alpha)
+    assert.matches("Free: 6/11", ns.UI.frame.free:GetText(), 1, true)
+    ToggleAllBags(); H.runTimers()
+    assert.is_false(ns.UI.frame:IsShown())
   end)
 
   it("reports what it sees with /fbags status", function()
