@@ -85,6 +85,7 @@ end
 function ns.ToggleLock(itemID)
   if not itemID then return end
   ns.locked[itemID] = (not ns.locked[itemID]) or nil
+  if ns.UpdateJunkGuard then ns.UpdateJunkGuard() end
 end
 
 -- Windows in which a locked item must not be dropped or used: vendor, trade, mail, auctions.
@@ -114,6 +115,78 @@ function ns.DropLockedCursor()
     ns.Try(ClearCursor)
     ns.WarnLocked(link)
   end
+end
+
+------------------------------------------------------------------------------------------------
+-- The game's "sell all junk" button (vendor window) sells every grey item from the server, so
+-- it would sell a locked grey item too. While the bags hold one, a cover of ours sits over the
+-- button: it catches the click and says why. The game's button itself is never changed.
+
+ns.LOCK_TEXTURE = "Interface\\Buttons\\LockButton-Locked-Up"
+
+local function Quality(info)
+  if info.quality ~= nil and info.quality >= 0 then return info.quality end
+  return (select(3, Try(ItemAPI("GetItemInfo"), info.hyperlink or info.itemID)))
+end
+
+-- The link of a locked grey item in the bags, or nil.
+function ns.LockedJunk()
+  for _, bag in ipairs(ns.BAGS) do
+    for slot = 1, (Try(Container("GetContainerNumSlots"), bag) or 0) do
+      local info = ns.ContainerItemInfo(bag, slot)
+      if info and ns.IsLocked(ns.ItemID(info)) and Quality(info) == 0 then
+        return info.hyperlink or "?"
+      end
+    end
+  end
+end
+
+function ns.JunkButton()
+  local b = _G.MerchantSellAllJunkButton
+  return type(b) == "table" and b.IsShown and b or nil
+end
+
+local junkCover
+local function JunkCover(button)
+  if junkCover then return junkCover end
+  local c = CreateFrame("Button", nil, button)
+  c:SetAllPoints(button)
+  c:SetFrameLevel(button:GetFrameLevel() + 10)
+  c:RegisterForClicks("AnyUp")
+  local shade = c:CreateTexture(nil, "OVERLAY")
+  shade:SetAllPoints()
+  shade:SetColorTexture(0, 0, 0, 0.6)
+  local badge = c:CreateTexture(nil, "OVERLAY", nil, 7)
+  badge:SetTexture(ns.LOCK_TEXTURE)
+  badge:SetSize(16, 16)
+  badge:SetPoint("TOPRIGHT", 4, 4)
+  c:SetScript("OnClick", function(self)
+    local msg = L["SELL_JUNK_BLOCKED"]:format(self.link or "?")
+    if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(msg, 1, 0.1, 0.1) else ns.Print(msg) end
+  end)
+  c:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(L["Sell all junk is blocked"], 1, 0.1, 0.1)
+    GameTooltip:AddLine(L["SELL_JUNK_BLOCKED"]:format(self.link or "?"), 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  c:Hide()
+  junkCover = c
+  return c
+end
+
+function ns.UpdateJunkGuard()
+  local button = ns.JunkButton()
+  if not button then return end
+  local link = ns.LockedJunk()
+  local c = JunkCover(button)
+  c.link = link
+  c:SetShown(link ~= nil)
+end
+
+function ns.JunkGuardShown()
+  return junkCover ~= nil and junkCover:IsShown() or false
 end
 
 local function BuildItem(bag, slot, info)
@@ -353,10 +426,17 @@ function handlers.PLAYER_LOGIN()
   HookContainerFrames()
   HookGlobals()
   HookPickup()
+  -- the vendor window refreshes its buttons on every page and tab change
+  for _, name in ipairs({ "MerchantFrame_Update", "MerchantFrame_UpdateJunkButton" }) do
+    if type(_G[name]) == "function" then hooksecurefunc(name, function() ns.UpdateJunkGuard() end) end
+  end
   ns.QueueSync()
 end
 
-local function BagsChanged() ns.UI:RequestUpdate(true) end
+local function BagsChanged()
+  ns.UI:RequestUpdate(true)
+  if MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() then ns.UpdateJunkGuard() end
+end
 local function Visuals() ns.UI:RequestUpdate(false) end
 handlers.BAG_UPDATE = BagsChanged
 handlers.BAG_UPDATE_DELAYED = BagsChanged
@@ -372,6 +452,7 @@ end
 -- a vendor, trade, mail or auction window opened or closed: guard the locked items
 local function ProtectedChanged()
   ns.DropLockedCursor()
+  ns.UpdateJunkGuard()
   ns.UI:RequestUpdate(false)
 end
 for _, e in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRADE_SHOW", "TRADE_CLOSED", "MAIL_SHOW", "MAIL_CLOSED",
@@ -411,6 +492,9 @@ function ns.Status()
     list[#list + 1] = bag .. ":" .. n
   end
   ns.Print(bags .. " slots in bags " .. table.concat(list, " "))
+  ns.Print("sell-all-junk button " .. (ns.JunkButton() and "found" or "not found")
+    .. ", cover " .. (ns.JunkGuardShown() and "shown" or "hidden")
+    .. ", locked grey item: " .. tostring(ns.LockedJunk() or "none"))
 end
 
 ------------------------------------------------------------------------------------------------
