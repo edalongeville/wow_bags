@@ -16,11 +16,13 @@ C.CLASS = CLASS
 -- Item categories, in display order. Then the trash, the special bags (free slots only) and the
 -- empty slots of the normal bags, always last.
 C.ORDER = {
-  "locked", "quest_start", "quest", "gear_bound", "gear_tradable", "consumables", "materials", "ammo", "other",
+  "locked", "quest_usable", "quest_start", "quest",
+  "gear_bound", "gear_tradable", "consumables", "materials", "ammo", "other",
 }
 
 C.TITLES = {
   locked = L["Locked"],
+  quest_usable = L["Usable quest items"],
   quest_start = L["Quest starters"],
   quest = L["Quest items"],
   gear_bound = L["Bound gear"],
@@ -34,11 +36,13 @@ C.TITLES = {
 }
 
 -- The category of an item of a normal bag. First match wins:
--- locked > quest starter (starts a quest not taken yet) > quest > trash (grey, gear included) > ammo
+-- locked > usable quest item (has a "Use:" effect) > quest starter (starts a quest not taken yet)
+-- > quest > trash (grey, gear included) > ammo
 -- > gear > materials > consumables > other.
 function C.Classify(item)
   local class = item.classID
   if item.locked then return "locked" end
+  if item.usable and (item.isQuest or class == CLASS.Questitem) then return "quest_usable" end
   if item.startsQuest then return "quest_start" end
   if item.isQuest or class == CLASS.Questitem then return "quest" end
   if item.quality == 0 then return "trash" end
@@ -79,7 +83,7 @@ end
 --   bags:  ordered list of { bag = id, size = n, family = 0 for a normal bag, name = "..." }
 --   slots: list of { bag = id, slot = n, item = nil (empty) or {
 --            itemID, link, count, quality, classID, subclassID, ilvl, name, sellPrice, isBound, isQuest,
---            startsQuest, locked } }
+--            startsQuest, usable, locked } }
 -- Returns the ordered list of { key, title, special, slots = { slot records }, total, value }.
 -- Every item goes to its category, whatever bag it is in. A special bag (family ~= 0: herb bag,
 -- quiver, reagent bag…) gets a category holding only its free slots, titled with its total

@@ -206,6 +206,8 @@ local function BuildItem(bag, slot, info)
     -- starts a quest the character has not accepted yet (the "!" on the icon)
     startsQuest = (questID ~= nil and questID ~= 0 and not questActive) and true or false,
     locked = ns.IsLocked(id),
+    -- has a "Use:" effect (the game gives the item a spell)
+    usable = Try(ItemAPI("GetItemSpell"), link or id) ~= nil,
   }
   return item, name == nil
 end

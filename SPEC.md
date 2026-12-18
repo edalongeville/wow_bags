@@ -23,20 +23,21 @@ Each category is titled `Title (<number of slots>)` (for a special bag: its tota
 
 Display order:
 
-0. **Locked** (*Verrouillés*): every locked item (see [Locked items](#locked-items))
-1. **Quest starters** (*Débutent une quête*) *(v0.3.0)*: items that start a quest the character has not accepted yet (`GetContainerItemQuestInfo` gives a quest ID that is not active; the "!" on the icon). Once the quest is accepted, an item that is kept moves to Quest items
-2. **Quest items** (*Objets de quête*): the Quest item class, or any item the game marks as a quest item or as one that starts a quest
-3. **Bound gear** (*Équipement lié*): weapons and armour that are soulbound
-4. **Tradable gear** (*Équipement échangeable*): weapons and armour that are not soulbound, unbound BoE included
-5. **Consumables** (*Consommables*): the Consumable and Reagent classes (potions, food, scrolls, spell reagents)
-6. **Materials** (*Matériaux*): the game's "Trade Goods" item class (*Artisanat*), i.e. crafting materials such as ore, bars, herbs, cloth and leather
-7. **Ammunition** (*Munitions*): the Projectile class, when it sits in a normal bag
-8. **Other** (*Divers*): the catch-all, so every item always has a category (recipes, keys, containers, hearthstone, miscellaneous, and items not in the client cache yet)
-9. **Trash** (*Camelote*): every grey (Poor quality) item, grey gear included. The title line also shows the total vendor sell price of its contents, with stacks counted
-10. **One category per special bag**, in bag order, named after the bag: its free slots only (see below) *(v0.4.0)*
-11. **Empty slots** (*Emplacements libres*): every empty slot of the normal bags, always last
+1. **Locked** (*Verrouillés*): every locked item (see [Locked items](#locked-items))
+2. **Usable quest items** (*Objets de quête utilisables*) *(v0.9.0)*: quest items (Quest item class, or marked as a quest item by the game) that have a "Use:" effect (`GetItemSpell` gives a spell)
+3. **Quest starters** (*Débutent une quête*) *(v0.3.0)*: items that start a quest the character has not accepted yet (`GetContainerItemQuestInfo` gives a quest ID that is not active; the "!" on the icon). Once the quest is accepted, an item that is kept moves to Quest items
+4. **Quest items** (*Objets de quête*): the Quest item class, or any item the game marks as a quest item or as one that starts a quest
+5. **Bound gear** (*Équipement lié*): weapons and armour that are soulbound
+6. **Tradable gear** (*Équipement échangeable*): weapons and armour that are not soulbound, unbound BoE included
+7. **Consumables** (*Consommables*): the Consumable and Reagent classes (potions, food, scrolls, spell reagents)
+8. **Materials** (*Matériaux*): the game's "Trade Goods" item class (*Artisanat*), i.e. crafting materials such as ore, bars, herbs, cloth and leather
+9. **Ammunition** (*Munitions*): the Projectile class, when it sits in a normal bag
+10. **Other** (*Divers*): the catch-all, so every item always has a category (recipes, keys, containers, hearthstone, miscellaneous, and items not in the client cache yet)
+11. **Trash** (*Camelote*): every grey (Poor quality) item, grey gear included. The title line also shows the total vendor sell price of its contents, with stacks counted
+12. **One category per special bag**, in bag order, named after the bag: its free slots only (see below) *(v0.4.0)*
+13. **Empty slots** (*Emplacements libres*): every empty slot of the normal bags, always last
 
-When an item matches several rules, the first match wins: Locked > Quest starter > Quest > Trash > Ammunition > Gear > Materials > Consumables > Other.
+When an item matches several rules, the first match wins: Locked > Usable quest item > Quest starter > Quest > Trash > Ammunition > Gear > Materials > Consumables > Other.
 
 ### Special bags
 
