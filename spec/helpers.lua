@@ -90,6 +90,8 @@ function M.load(opts)
   _G.print = function(...) M.printed[#M.printed + 1] = table.concat({ ... }, " ") end
   _G.tinsert = table.insert
   _G.GetMoney = function() return 123456 end
+  M.now = 100
+  _G.GetTime = function() return M.now end
   _G.GetCoinTextureString = function(c) return c .. "c" end
   _G.GetCursorInfo = function() if M.cursor then return "item", M.cursor, "[locked thing]" end end
   _G.ClearCursor = function() M.cursor = nil end

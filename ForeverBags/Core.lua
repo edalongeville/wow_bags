@@ -523,6 +523,7 @@ local function MergeStep(steps)
   end
   local move = ns.Stacks.NextMove(slots)
   if not move then merging = false return end
+  ns.UI:StartSorting() -- keep the window re-sorting while the merge goes on
   local pickup = Container("PickupContainerItem")
   Try(pickup, move.from.bag, move.from.slot)
   Try(pickup, move.to.bag, move.to.slot)
@@ -537,6 +538,7 @@ function ns.MergeStacks()
 end
 
 function ns.SortBags()
+  ns.UI:StartSorting()
   if C_Container and type(C_Container.SortBags) == "function" then
     ns.Try(C_Container.SortBags)
   else
