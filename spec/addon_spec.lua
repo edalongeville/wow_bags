@@ -221,6 +221,15 @@ describe("ForeverBags", function()
     _G.MerchantSellAllJunkButton = nil
   end)
 
+  it("puts items that start a quest not taken yet in their own category, after the locked ones", function()
+    local ns = setup({ charDB = { locked = { [2] = true } } })
+    H.bags[0].items[3] = H.info(4, { _questID = 77 })   -- starts quest 77
+    H.bags[1].items[1] = H.info(6, { _questID = 78, _questActive = true }) -- quest already taken: herb bag
+    ToggleAllBags(); H.runTimers()
+    assert.same({ "locked", "quest_start", "quest", "bag:Herb Bag", "trash" }, keys(ns))
+    assert.equal("Quest starters (1)", ns.Categories.Title(ns.UI.cats[2]))
+  end)
+
   it("shows money with coin icons", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()

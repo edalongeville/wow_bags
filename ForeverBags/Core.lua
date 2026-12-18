@@ -194,7 +194,7 @@ local function BuildItem(bag, slot, info)
   local id = info.itemID or (link and tonumber(link:match("item:(%d+)")))
   local _, _, _, equipLoc, _, classID, subclassID = Try(ItemAPI("GetItemInfoInstant"), id or link)
   local name, _, quality, ilvl, _, _, _, _, _, _, sellPrice = Try(ItemAPI("GetItemInfo"), link or id)
-  local isQuest, questID = ns.QuestInfo(bag, slot)
+  local isQuest, questID, questActive = ns.QuestInfo(bag, slot)
   local q = info.quality
   if q == nil or q < 0 then q = quality end
   local item = {
@@ -203,6 +203,8 @@ local function BuildItem(bag, slot, info)
     name = name, ilvl = ilvl, sellPrice = sellPrice or 0,
     isBound = IsBound(bag, slot, info) and true or false,
     isQuest = (isQuest or questID) and true or false,
+    -- starts a quest the character has not accepted yet (the "!" on the icon)
+    startsQuest = (questID ~= nil and questID ~= 0 and not questActive) and true or false,
     locked = ns.IsLocked(id),
   }
   return item, name == nil

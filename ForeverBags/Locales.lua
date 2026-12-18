@@ -7,6 +7,7 @@ ns.L = L
 local base = {
   ["Bags"] = "Bags",
   ["Locked"] = "Locked",
+  ["Quest starters"] = "Quest starters",
   ["Sell all junk is blocked"] = "Sell all junk is blocked",
   ["SELL_JUNK_BLOCKED"] = "You carry a locked grey item (%s): selling all junk would sell it too. "
     .. "Unlock it, or sell the other grey items one by one.",
@@ -39,6 +40,7 @@ local base = {
 local frFR = {
   ["Bags"] = "Sacs",
   ["Locked"] = "Verrouillés",
+  ["Quest starters"] = "Débutent une quête",
   ["Sell all junk is blocked"] = "Vente de la camelote bloquée",
   ["SELL_JUNK_BLOCKED"] = "Vous portez un objet gris verrouillé (%s) : tout vendre le vendrait aussi. "
     .. "Déverrouillez-le, ou vendez les autres objets gris un par un.",

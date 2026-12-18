@@ -163,7 +163,7 @@ function M.load(opts)
     end,
     GetContainerItemQuestInfo = function(bag, slot)
       local i = bags[bag] and bags[bag].items and bags[bag].items[slot]
-      return { isQuestItem = i and i._quest or false, questID = i and i._questID, isActive = false }
+      return { isQuestItem = i and i._quest or false, questID = i and i._questID, isActive = i and i._questActive or false }
     end,
     GetContainerItemCooldown = function() return 0, 0, 1 end,
     PickupContainerItem = function(bag, slot)
