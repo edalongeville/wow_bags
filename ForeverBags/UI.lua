@@ -569,7 +569,7 @@ function UI:Create()
     b.line:SetPoint("BOTTOMLEFT")
     b.line:SetPoint("BOTTOMRIGHT")
     if i == 1 then
-      b:SetPoint("TOPLEFT", f, "TOPLEFT", PORTRAIT_W + 4, -2)
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", PORTRAIT_W + 4, -3)
     else
       b:SetPoint("LEFT", f.tabs[i - 1], "RIGHT", 2, 0)
     end
@@ -582,6 +582,7 @@ function UI:Create()
     b.tab = tab
     f.tabs[i] = b
   end
+  self:RaiseTabs()
   f.money = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   f.money:SetPoint("RIGHT", -8, 0)
   f.free = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -765,15 +766,34 @@ end
 
 local TAB_TITLES = { bags = "Bags", quests = "Quests", materials = "Materials" }
 
+-- The frame template draws its border and title bar (NineSlice, title container, portrait) in
+-- child frames above the window's own level: the tabs must be above them to be seen.
+function UI:RaiseTabs()
+  local f = self.frame
+  local top = f:GetFrameLevel()
+  for _, key in ipairs({ "NineSlice", "TitleContainer", "PortraitContainer", "TopTileStreaks", "Inset" }) do
+    local part = f[key]
+    if type(part) == "table" and type(part.GetFrameLevel) == "function" then
+      top = math.max(top, part:GetFrameLevel() or 0)
+    end
+  end
+  self.tabLevel = top + 5
+  for _, b in ipairs(f.tabs or {}) do
+    b:SetFrameLevel(self.tabLevel)
+  end
+end
+
 function UI:UpdateTabs()
   local f = self.frame
   if not f.tabs then return end
+  self:RaiseTabs() -- again at each layout: the template may move its parts when shown
   local current = self:Tab()
   for i, tab in ipairs(Categories.TABS) do
     local b = f.tabs[i]
     local n = self.cats and Categories.TabCount(self.cats, tab) or 0
     b:SetText(string.format("%s (%d)", L[TAB_TITLES[tab]], n))
-    b:SetWidth((b.GetTextWidth and b:GetTextWidth() or 60) + 16)
+    local w = b.GetTextWidth and b:GetTextWidth() or 0
+    b:SetWidth(math.max(w or 0, 50) + 16)
     local selected = tab == current
     b.selected = selected or nil
     b.bg:SetShown(selected)

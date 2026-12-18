@@ -593,6 +593,16 @@ function ns.Dump()
       lines = lines + 1
     end
   end
+  for i, b in ipairs(ns.UI.frame.tabs or {}) do
+    ns.Print(string.format("  tab %d: %s shown=%s level=%s width=%s", i, tostring(b:GetText()),
+      tostring(b:IsShown()), tostring(b:GetFrameLevel()), tostring(b:GetWidth())))
+  end
+  local levels = {}
+  for _, key in ipairs({ "NineSlice", "TitleContainer", "PortraitContainer" }) do
+    local part = ns.UI.frame[key]
+    if type(part) == "table" and part.GetFrameLevel then levels[#levels + 1] = key .. "=" .. part:GetFrameLevel() end
+  end
+  ns.Print("  window level=" .. ns.UI.frame:GetFrameLevel() .. " " .. table.concat(levels, " "))
   local look = ns.UI.look or {}
   ns.Print("ours: template=" .. tostring(look.template) .. " layout=" .. tostring(look.layout)
     .. " background=" .. tostring(look.background) .. " search=" .. tostring(look.search))
