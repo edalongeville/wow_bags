@@ -95,7 +95,7 @@ end
 -- A click on an item's shield: lock or unlock in lock mode, else a locked item in a vendor,
 -- trade, mail or auction window: blocked.
 function UI:ShieldClick(b)
-  local info = ns.ContainerItemInfo(b.bagID, b:GetID())
+  local info = ns.ContainerItemInfo(b.fbBag, b:GetID())
   if not info then return end
   if self.lockMode then
     ns.ToggleLock(ns.ItemID(info))

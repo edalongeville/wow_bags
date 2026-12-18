@@ -158,7 +158,7 @@ describe("ForeverBags", function()
 
   local function buttonOf(bag, slot)
     for _, f in ipairs(H.frames) do
-      if f._template == "ContainerFrameItemButtonTemplate" and f.bagID == bag and f:GetID() == slot then return f end
+      if f._template == "ContainerFrameItemButtonTemplate" and f.fbBag == bag and f:GetID() == slot then return f end
     end
   end
 
@@ -478,6 +478,20 @@ describe("ForeverBags", function()
     assert.equal("PortraitFrameTemplate", ns.UI.look.template)
     assert.equal("Interface\\Buttons\\Button-Backpack-Up", ns.UI.frame._portrait)
     assert.equal("", ns.UI.frame._title)
+  end)
+
+  it("never writes the game button's bagID (it would taint right-click use)", function()
+    setup()
+    ToggleAllBags(); H.runTimers()
+    local n = 0
+    for _, f in ipairs(H.frames) do
+      if f._template == "ContainerFrameItemButtonTemplate" then
+        n = n + 1
+        assert.is_nil(rawget(f, "bagID"))
+        assert.equal(f.fbBag, f:GetParent():GetID()) -- the game reads the bag from the parent
+      end
+    end
+    assert.is_true(n > 0)
   end)
 
   it("shows money with coin icons", function()
