@@ -20,9 +20,6 @@ local EMPTY_TEXTURE = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
 local QUEST_BANG = "Interface\\ContainerFrame\\UI-Icon-QuestBang"
 local QUEST_BORDER = "Interface\\ContainerFrame\\UI-Icon-QuestBorder"
 
--- Windows during which the layout never moves (selling, trading, banking…): it is re-sorted
--- once they close.
-local FREEZE_FRAMES = { "MerchantFrame", "BankFrame", "TradeFrame", "MailFrame", "AuctionFrame", "AuctionHouseFrame" }
 local LOCK_ON = "Interface\\Buttons\\LockButton-Locked-Up"
 local LOCK_RED = { 0.9, 0.1, 0.1 } -- lock mode: window border and locked items' outline
 local DIM = 0.55                     -- lock mode: brightness of the items that are not locked
@@ -615,8 +612,8 @@ function UI:SaveGeometry()
 end
 
 -- While true, slots keep their place: contents update in place (a sold item leaves an empty
--- slot) and the re-sort waits. True while the mouse is over the window, an item is held, or a
--- vendor, bank, trade, mail or auction window is open.
+-- slot) and the re-sort waits. True while the mouse is over the window (selling by right-click
+-- at a vendor never moves items under the cursor), an item is held, or lock mode is on.
 local function Now()
   return GetTime and GetTime() or 0
 end
@@ -635,7 +632,7 @@ end
 
 -- After the player drops an item (split stack placed, item moved), they moved it on purpose: for
 -- a moment the window re-sorts even with the mouse over it, so the stack joins its category at
--- once. A vendor, bank, trade, mail or auction window still freezes it.
+-- once.
 local DROP_WINDOW = 1
 function UI:ItemDropped()
   self.dropUntil = Now() + DROP_WINDOW
@@ -648,10 +645,6 @@ function UI:Frozen()
   if self:Sorting() then return false end
   local dropped = self.dropUntil ~= nil and Now() < self.dropUntil
   if self.frame:IsMouseOver() and not dropped then return true end
-  for _, name in ipairs(FREEZE_FRAMES) do
-    local w = _G[name]
-    if w and w.IsShown and w:IsShown() then return true end
-  end
   return false
 end
 

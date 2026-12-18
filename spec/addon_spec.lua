@@ -86,13 +86,13 @@ describe("ForeverBags", function()
     assert.same({ "quest", "gear_bound", "materials", "bag:Herb Bag", "empty" }, keys(ns))
   end)
 
-  it("stays frozen while a vendor window is open", function()
+  it("re-sorts with a vendor window open once the mouse is off the window", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()
     _G.MerchantFrame = H.newFrame("Frame", "MerchantFrame")
-    assert.is_true(ns.UI:Frozen())
-    MerchantFrame:Hide()
     assert.is_false(ns.UI:Frozen())
+    ns.UI.frame._mouseOver = true -- selling by right-click: nothing moves under the cursor
+    assert.is_true(ns.UI:Frozen())
   end)
 
   it("keeps the collapsed state per character", function()
@@ -338,10 +338,10 @@ describe("ForeverBags", function()
     H.fire("BAG_UPDATE", 0); H.runTimers()
     assert.is_falsy(ns.UI.pendingRebuild)
     assert.equal(3, ns.UI.cats[2].slots[1].slot) -- gear_bound now shows slot 3
-    -- but a vendor window still freezes it
+    -- with a vendor window open too
     _G.MerchantFrame = H.newFrame("Frame", "MerchantFrame")
     H.cursor = 2; H.fire("CURSOR_CHANGED"); H.cursor = nil; H.fire("CURSOR_CHANGED")
-    assert.is_true(ns.UI:Frozen())
+    assert.is_false(ns.UI:Frozen())
   end)
 
   it("collapses all categories, then expands them all, with the +/- button", function()
