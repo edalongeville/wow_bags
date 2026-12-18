@@ -22,6 +22,8 @@ local QUEST_BORDER = "Interface\\ContainerFrame\\UI-Icon-QuestBorder"
 -- once they close.
 local FREEZE_FRAMES = { "MerchantFrame", "BankFrame", "TradeFrame", "MailFrame", "AuctionFrame", "AuctionHouseFrame" }
 local LOCK_ON = "Interface\\Buttons\\LockButton-Locked-Up"
+local LOCK_RED = { 0.9, 0.1, 0.1 } -- lock mode: window border and locked items' outline
+local DIM = 0.55                     -- lock mode: brightness of the items that are not locked
 -- the lock texture has wide transparent margins: these sizes give a clearly visible padlock
 local LOCK_BADGE = 26   -- on an item (37 px button, scaled with it)
 local LOCK_BUTTON = 32  -- in the title bar, as tall as the close button
@@ -96,6 +98,22 @@ local function NewButton(bag, slot)
   b.lockBadge:SetSize(LOCK_BADGE, LOCK_BADGE)
   b.lockBadge:SetPoint("TOPRIGHT", 5, 5)
   b.lockBadge:Hide()
+
+  -- red outline of a locked item, shown in lock mode only (four 2 px edges, inside the button)
+  b.lockOutline = {}
+  local edges = {
+    { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
+    { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil },
+  }
+  for i, e in ipairs(edges) do
+    local t = b:CreateTexture(nil, "OVERLAY", nil, 6)
+    t:SetColorTexture(LOCK_RED[1], LOCK_RED[2], LOCK_RED[3], 1)
+    t:SetPoint(e[1])
+    t:SetPoint(e[2])
+    if e[3] then t:SetWidth(e[3]) else t:SetHeight(e[4]) end
+    t:Hide()
+    b.lockOutline[i] = t
+  end
 
   -- shield over the button: catches clicks in lock mode (lock / unlock) and, on a locked item,
   -- while a vendor, trade, mail or auction window is open (blocked). Hidden otherwise.
@@ -177,7 +195,17 @@ local function UpdateButton(b)
   end
   ns.Try(SetItemButtonTexture, b, info and info.iconFileID or EMPTY_TEXTURE)
   ns.Try(SetItemButtonCount, b, info and info.stackCount or 0)
-  ns.Try(SetItemButtonDesaturated, b, info and info.isLocked)
+  -- in lock mode, locked items get a red outline and the others are greyed out
+  local dim = UI.lockMode and info ~= nil and not locked
+  ns.Try(SetItemButtonDesaturated, b, (info and info.isLocked) or dim)
+  local icon = Part(b, "icon", "IconTexture")
+  if icon and icon.SetVertexColor then
+    if dim then icon:SetVertexColor(DIM, DIM, DIM) else icon:SetVertexColor(1, 1, 1) end
+  end
+  b.dimmed = dim or nil
+  for _, edge in ipairs(b.lockOutline or {}) do
+    edge:SetShown((UI.lockMode and locked) and true or false)
+  end
   if SetItemButtonQuality then
     ns.Try(SetItemButtonQuality, b, info and info.quality, info and info.hyperlink)
   end
@@ -391,7 +419,11 @@ function UI:SetLockMode(on)
   f.lock:SetNormalTexture(on and LOCK_ON or LOCK_OFF)
   f.title:SetText(on and L["Lock mode"] or L["Bags"])
   if f.SetBackdropBorderColor then
-    if on then f:SetBackdropBorderColor(1, 0.82, 0, 1) else f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1) end
+    if on then
+      f:SetBackdropBorderColor(LOCK_RED[1], LOCK_RED[2], LOCK_RED[3], 1)
+    else
+      f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+    end
   end
   self:UpdateButtons()
 end
