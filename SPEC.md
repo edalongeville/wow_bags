@@ -78,12 +78,11 @@ Quality (best first), then item class and subclass, then item level (highest fir
 
 Re-sorting the grid while the player is clicking would move items under the cursor. For example, right-clicking trash at a vendor would sell a different item on each click. So the layout is **frozen** *(v0.1.0)* while any of these is true:
 
-- the mouse is over the window
+- the mouse is over the window (not right after a click on the sort button, see [Sort button](#sort-button), and not for 1 second after an item leaves the cursor, a split stack or a moved item dropped in the bags: the player moved it on purpose, so it joins its category at once *(v0.6.2)*)
 - an item is held on the cursor
 - lock mode is on
-- (not right after a click on the sort button, see [Sort button](#sort-button))
-- (not for 1 second after an item leaves the cursor, a split stack or a moved item dropped in the bags: the player moved it on purpose, so it joins its category at once; a vendor, bank, trade, mail or auction window still freezes the layout *(v0.6.2)*)
-- a vendor, bank, trade, mail or auction window is open
+
+A vendor, bank, trade, mail or auction window no longer freezes the layout *(v0.9.1, owner decision: it made the window feel stuck)*. The mouse rule is enough: right-click selling happens with the mouse over the window, so nothing moves under the cursor, and the window re-sorts once the mouse leaves it.
 
 While the layout is frozen, every slot keeps its place and only its contents update: a sold item leaves an empty slot where it was, and a new item appears in the slot it landed in. The window re-sorts within about 0.2 s once nothing holds it frozen. Collapsing a category, resizing the window and reopening the window always lay it out again.
 
