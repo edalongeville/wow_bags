@@ -109,9 +109,15 @@ function M.load(opts)
   _G.SetItemButtonQuality = function(b, q) b._quality = q end
   _G.CooldownFrame_Set = function() end
   _G.CloseAllBags = function()
+    if opts.combined then _G.ContainerFrameCombinedBags:Hide() end
     for i = 1, 13 do local cf = _G["ContainerFrame" .. i]; if cf:IsShown() and cf:GetID() <= 4 then cf:Hide() end end
   end
   _G.ToggleAllBags = function()
+    if opts.combined then
+      local cb = _G.ContainerFrameCombinedBags
+      cb:SetShown(not cb:IsShown())
+      return
+    end
     local open = _G.ContainerFrame1:IsShown()
     for i = 1, 5 do
       local cf = _G["ContainerFrame" .. i]
@@ -119,6 +125,11 @@ function M.load(opts)
     end
   end
   _G.UpdateContainerFrameAnchors = function() end
+  if opts.combined then
+    local cb = newFrame("Frame", "ContainerFrameCombinedBags", _G.UIParent)
+    cb._shown = false
+    cb._id = 0
+  end
   for i = 1, 13 do
     local cf = newFrame("Frame", "ContainerFrame" .. i, _G.UIParent)
     cf._shown = false

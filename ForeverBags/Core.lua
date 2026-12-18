@@ -123,19 +123,39 @@ end
 -- made invisible and moved off screen. Our window is open exactly while one of them is open, so
 -- every way the game opens and closes bags drives ours. Bank bags and the keyring are left alone.
 
+-- The retail-style client can show every bag in one combined window instead of one window per
+-- bag: that window is always ours to replace, whatever its ID.
+local function Combined(cf)
+  return cf == _G.ContainerFrameCombinedBags
+    or (type(cf.IsCombinedBagContainer) == "function" and ns.Try(cf.IsCombinedBagContainer, cf))
+end
+
 local function Managed(cf)
+  if Combined(cf) then return true end
   local id = cf:GetID()
   return id and id >= ns.FIRST_BAG and id <= ns.LAST_BAG
 end
 
+-- Every bag window the client has: ContainerFrame1..N, the frames listed by the container
+-- manager (retail-style clients) and the combined bags window. Each frame once.
 local function ContainerFrames()
-  local list = {}
-  for i = 1, (NUM_CONTAINER_FRAMES or 13) do
-    local cf = _G["ContainerFrame" .. i]
-    if cf then list[#list + 1] = cf end
+  local list, seen = {}, {}
+  local function add(cf)
+    if type(cf) == "table" and cf.IsShown and not seen[cf] then
+      seen[cf] = true
+      list[#list + 1] = cf
+    end
   end
+  for i = 1, (NUM_CONTAINER_FRAMES or 13) do add(_G["ContainerFrame" .. i]) end
+  local container = _G.ContainerFrameContainer
+  if type(container) == "table" and type(container.ContainerFrames) == "table" then
+    for _, cf in ipairs(container.ContainerFrames) do add(cf) end
+  end
+  add(_G.ContainerFrameCombinedBags)
   return list
 end
+ns.ContainerFrames = ContainerFrames
+ns.ManagedFrame = Managed
 
 function ns.AnyBagOpen()
   for _, cf in ipairs(ContainerFrames()) do
@@ -178,19 +198,37 @@ function ns.QueueSync()
   if C_Timer and C_Timer.After then C_Timer.After(0, Sync) else Sync() end
 end
 
+local hooked = {}
 local function HookContainerFrames()
   for _, cf in ipairs(ContainerFrames()) do
-    cf:HookScript("OnShow", function(self)
-      if Managed(self) then Conceal(self) else self:SetAlpha(1) end
-      ns.QueueSync()
-    end)
-    cf:HookScript("OnHide", function(self)
-      self:SetAlpha(1)
-      ns.QueueSync()
-    end)
+    if not hooked[cf] then
+      hooked[cf] = true
+      cf:HookScript("OnShow", function(self)
+        if Managed(self) then Conceal(self) else self:SetAlpha(1) end
+        ns.QueueSync()
+      end)
+      cf:HookScript("OnHide", function(self)
+        self:SetAlpha(1)
+        ns.QueueSync()
+      end)
+    end
   end
+end
+ns.HookContainerFrames = HookContainerFrames
+
+local function HookGlobals()
   if type(UpdateContainerFrameAnchors) == "function" then
     hooksecurefunc("UpdateContainerFrameAnchors", ConcealOpen)
+  end
+  -- Every way the game opens or closes bags: hook frames created late, then follow them.
+  for _, name in ipairs({ "ToggleAllBags", "OpenAllBags", "CloseAllBags", "ToggleBackpack", "OpenBackpack",
+    "CloseBackpack", "ToggleBag", "OpenBag", "CloseBag" }) do
+    if type(_G[name]) == "function" then
+      hooksecurefunc(name, function()
+        HookContainerFrames()
+        ns.QueueSync()
+      end)
+    end
   end
 end
 
@@ -233,6 +271,7 @@ end
 
 function handlers.PLAYER_LOGIN()
   HookContainerFrames()
+  HookGlobals()
   ns.QueueSync()
 end
 
@@ -262,6 +301,24 @@ for event in pairs(handlers) do
   pcall(Core.RegisterEvent, Core, event)
 end
 
+-- /fbags status: what the addon sees, to diagnose in game.
+function ns.Status()
+  local version = ns.Try(C_AddOns and C_AddOns.GetAddOnMetadata or _G.GetAddOnMetadata, ADDON, "Version")
+  ns.Print("version " .. tostring(version) .. ", window " .. (ns.UI.frame:IsShown() and "shown" or "hidden"))
+  local frames = ContainerFrames()
+  ns.Print(#frames .. " bag windows found")
+  for _, cf in ipairs(frames) do
+    ns.Print(string.format("  %s id=%s shown=%s managed=%s hooked=%s", tostring(cf:GetName()),
+      tostring(cf:GetID()), tostring(cf:IsShown()), tostring(Managed(cf) and true or false),
+      tostring(hooked[cf] or false)))
+  end
+  local bags = 0
+  for bag = ns.FIRST_BAG, ns.LAST_BAG do
+    bags = bags + (Try(Container("GetContainerNumSlots"), bag) or 0)
+  end
+  ns.Print(bags .. " slots in bags 0-" .. ns.LAST_BAG)
+end
+
 ------------------------------------------------------------------------------------------------
 -- /fbags
 
@@ -284,6 +341,8 @@ SlashCmdList.FOREVERBAGS = function(msg)
     ns.db.settings.width, ns.db.settings.height = DEFAULTS.width, DEFAULTS.height
     ns.UI:RestoreGeometry()
     ns.Print(L["Window position and size reset."])
+  elseif cmd == "status" then
+    ns.Status()
   elseif cmd == "debug" then
     ns.db.settings.debug = not ns.db.settings.debug
     ns.Print(L["Debug %s."]:format(ns.db.settings.debug and L["on"] or L["off"]))

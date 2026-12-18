@@ -21,6 +21,7 @@ See [SPEC.md](SPEC.md) for the exact rules.
 | `/fbags` | open or close the bags |
 | `/fbags size <24-64>` | preferred slot size in pixels (default 37) |
 | `/fbags reset` | reset the window's position and size |
+| `/fbags status` | diagnostics: the bag windows found and hooked |
 | `/fbags debug` | toggle debug messages |
 
 ## Development

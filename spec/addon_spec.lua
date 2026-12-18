@@ -14,6 +14,7 @@ local function setup(opts)
   local ns = H.load({
     items = ITEMS,
     noItemButtonType = opts.noItemButtonType,
+    combined = opts.combined,
     bags = {
       [0] = { size = 4, items = { [1] = H.info(1), [2] = H.info(2, { isBound = true }), [4] = H.info(3) } },
       [1] = { size = 3, family = 32, name = "Herb Bag", items = { [2] = H.info(4) } },
@@ -115,6 +116,26 @@ describe("ForeverBags", function()
     local ns = setup({ noItemButtonType = true })
     ToggleAllBags(); H.runTimers()
     assert.is_true(ns.UI.frame:IsShown())
+  end)
+
+  it("replaces the combined bags window of retail-style clients", function()
+    local ns = setup({ combined = true })
+    ToggleAllBags(); H.runTimers()
+    assert.is_true(ns.UI.frame:IsShown())
+    assert.equal(0, ContainerFrameCombinedBags._alpha)
+    ToggleAllBags(); H.runTimers()
+    assert.is_false(ns.UI.frame:IsShown())
+    ToggleAllBags(); H.runTimers()
+    ns.UI.frame:Hide() -- Escape
+    assert.is_false(ContainerFrameCombinedBags:IsShown())
+  end)
+
+  it("reports what it sees with /fbags status", function()
+    setup({ combined = true })
+    SlashCmdList.FOREVERBAGS("status")
+    local out = table.concat(H.printed, "\n")
+    assert.matches("14 bag windows found", out, 1, true)
+    assert.matches("ContainerFrameCombinedBags id=0 shown=false managed=true hooked=true", out, 1, true)
   end)
 
   it("handles the slash command", function()
