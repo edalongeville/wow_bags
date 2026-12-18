@@ -46,6 +46,8 @@ describe("Categories.Classify", function()
     assert.equal("materials", C.Classify({ classID = CL.Tradegoods, quality = 1 }))
     assert.equal("consumables", C.Classify({ classID = CL.Consumable, quality = 1 }))
     assert.equal("consumables", C.Classify({ classID = CL.Reagent, quality = 1 }))
+    -- a reagent of class Reagent that the tooltip calls a crafting reagent (Light Feather)
+    assert.equal("materials", C.Classify({ classID = CL.Reagent, quality = 1, isCraftingReagent = true }))
     assert.equal("other", C.Classify({ classID = CL.Recipe, quality = 1 }))
     assert.equal("other", C.Classify({ quality = 1 })) -- not cached yet
   end)

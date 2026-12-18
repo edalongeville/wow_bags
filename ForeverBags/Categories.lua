@@ -69,7 +69,7 @@ function C.Classify(item, ignoreLock)
   if class == CLASS.Weapon or class == CLASS.Armor then
     return item.isBound and "gear_bound" or "gear_tradable"
   end
-  if class == CLASS.Tradegoods then return "materials" end
+  if class == CLASS.Tradegoods or item.isCraftingReagent then return "materials" end
   if class == CLASS.Consumable or class == CLASS.Reagent then return "consumables" end
   return "other"
 end

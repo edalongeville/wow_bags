@@ -79,7 +79,8 @@ local function BuildItem(bag, slot, info)
   local link = info.hyperlink
   local id = ns.ItemID(info)
   local _, _, _, equipLoc, _, classID, subclassID = Try(ItemAPI("GetItemInfoInstant"), id or link)
-  local name, _, quality, ilvl, _, _, _, _, _, _, sellPrice = Try(ItemAPI("GetItemInfo"), link or id)
+  local name, _, quality, ilvl, _, _, _, _, _, _, sellPrice, _, _, _, _, _, isReagent =
+    Try(ItemAPI("GetItemInfo"), link or id)
   local isQuest, questID, questActive = ns.QuestInfo(bag, slot)
   local q = info.quality
   if q == nil or q < 0 then q = quality end
@@ -87,6 +88,8 @@ local function BuildItem(bag, slot, info)
     itemID = id, link = link, count = info.stackCount or 1, quality = q,
     classID = classID, subclassID = subclassID, equipLoc = equipLoc,
     name = name, ilvl = ilvl, sellPrice = sellPrice or 0,
+    -- the "Crafting Reagent" mark of the tooltip (a Light Feather is class Reagent, not Trade Goods)
+    isCraftingReagent = isReagent and true or false,
     isBound = IsBound(bag, slot, info) and true or false,
     isQuest = (isQuest or questID) and true or false,
     -- starts a quest the character has not accepted yet (the "!" on the icon)
