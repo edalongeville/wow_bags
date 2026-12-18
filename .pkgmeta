@@ -1,0 +1,19 @@
+# BigWigs packager (GitHub release only, no CurseForge). The addon lives in the ForeverBags/
+# subfolder of the repository, so it is moved to the top of the release and everything else is
+# left out of the zip. The release asset is ForeverBags-<tag>.zip, the name the MyForeverJourney
+# companion looks for.
+package-as: ForeverBags
+
+move-folders:
+  ForeverBags/ForeverBags: ForeverBags
+
+ignore:
+  - .github
+  - .luacheckrc
+  - .pkgmeta
+  - spec
+  - tools
+  - README.md
+  - SPEC.md
+  - CLAUDE.md
+  - LICENSE
