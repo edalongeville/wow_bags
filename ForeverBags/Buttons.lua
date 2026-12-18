@@ -61,7 +61,10 @@ local function NewButton(bag, slot)
     FallbackScripts(b)
   end
   b:SetID(slot)
-  b.bagID = bag
+  -- Never set b.bagID: the game's button returns it from GetBagID(), and a value written by an
+  -- addon taints the protected C_Container.UseContainerItem call of a right-click (the click
+  -- is then refused). Without it, the button takes its bag from the holder's ID. Ours: fbBag.
+  b.fbBag = bag
   b:SetSize(K.BASE, K.BASE)
 
   -- lock badge, top right corner
@@ -159,7 +162,7 @@ end
 -- Shows what the slot holds now: icon, count, quality, quest mark, cooldown, lock badge and
 -- outline, lock-mode dimming, search marks.
 function UI.UpdateButton(b)
-  local bag, slot = b.bagID, b:GetID()
+  local bag, slot = b.fbBag, b:GetID()
   local info = ns.ContainerItemInfo(bag, slot)
   b.hasItem = info and 1 or nil
   b.readable = info and info.isReadable
