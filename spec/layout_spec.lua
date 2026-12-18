@@ -61,3 +61,22 @@ describe("Layout.Fit", function()
     assert.is_near(378, tall.cols * tall.size + (tall.cols - 1) * 2, 1e-9)
   end)
 end)
+
+describe("Layout.StepSize", function()
+  it("gives one column less (bigger) or more (smaller), still filling the width", function()
+    local width = 400
+    local cols = Layout.Grid(width, 37, 2) -- 10
+    local bigger = Layout.StepSize(width, 37, 1, 24, 64)
+    assert.equal(cols - 1, (Layout.Grid(width, bigger, 2)))
+    local smaller = Layout.StepSize(width, 37, -1, 24, 64)
+    assert.equal(cols + 1, (Layout.Grid(width, smaller, 2)))
+    local c, size = Layout.Grid(width, smaller, 2)
+    assert.is_near(width, c * size + (c - 1) * 2, 1e-9)
+  end)
+
+  it("stops at the size limits and at one column", function()
+    assert.is_nil(Layout.StepSize(400, 37, -1, 37, 64))     -- smaller than 37 refused
+    assert.is_nil(Layout.StepSize(400, 60, 1, 24, 64))      -- 6 -> 5 columns would be 78 px
+    assert.is_nil(Layout.StepSize(30, 30, 1, 1, 1000))      -- already one column
+  end)
+end)

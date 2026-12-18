@@ -194,6 +194,16 @@ local function CreateContent(f)
   scroll:SetPoint("BOTTOMRIGHT", -K.PAD, K.FOOTER_H)
   UI.scroll = scroll
   UI.scrollBar = scroll.ScrollBar or _G.ForeverBagsScrollScrollBar
+  -- the scroll bar stays inside the content area, above the money bar: its arrow buttons (when it
+  -- has them) sit outside the slider, so the slider is inset by their height
+  local sb = UI.scrollBar
+  if type(sb) == "table" then
+    local arrows = sb.ScrollUpButton or _G.ForeverBagsScrollScrollBarScrollUpButton
+    local inset = type(arrows) == "table" and 16 or 0
+    sb:ClearAllPoints()
+    sb:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 6, -inset)
+    sb:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 6, inset)
+  end
 
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(1, 1)
@@ -226,14 +236,34 @@ local function CreateMoneyBar(f)
     end
   end
   bar:SetPoint("BOTTOMLEFT", K.PAD, 6)
-  bar:SetPoint("BOTTOMRIGHT", -K.PAD - 14, 6)
+  bar:SetPoint("BOTTOMRIGHT", -K.PAD, 6) -- full width: the scroll bar stops above it
   bar:SetHeight(K.FOOTER_H - 10)
   f.moneyBar = bar
   f.money = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   f.money:SetPoint("RIGHT", -8, 0)
+
+  -- zoom: smaller / bigger slots, one column more or less per click, left of the money
+  local function Zoom(atlas, fallback, delta, title)
+    local b = CreateFrame("Button", nil, bar)
+    b:SetSize(16, 16)
+    local hasAtlas = b.SetNormalAtlas and ns.Try(function()
+      b:SetNormalAtlas(atlas)
+      return b:GetNormalTexture() ~= nil
+    end)
+    if not hasAtlas then b:SetNormalTexture(fallback) end
+    b:SetHighlightTexture(TEX.HIGHLIGHT, "ADD")
+    b:SetScript("OnClick", function() UI:Zoom(delta) end)
+    ns.Tooltip(b, title)
+    return b
+  end
+  f.zoomIn = Zoom("common-icon-zoomin", TEX.PLUS, 1, L["Bigger slots"])
+  f.zoomIn:SetPoint("RIGHT", f.money, "LEFT", -10, 0)
+  f.zoomOut = Zoom("common-icon-zoomout", TEX.MINUS, -1, L["Smaller slots"])
+  f.zoomOut:SetPoint("RIGHT", f.zoomIn, "LEFT", -2, 0)
+
   f.free = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   f.free:SetPoint("LEFT", 8, 0)
-  f.free:SetPoint("RIGHT", f.money, "LEFT", -8, 0) -- a long message ends with "…"
+  f.free:SetPoint("RIGHT", f.zoomOut, "LEFT", -8, 0) -- a long message ends with "…"
   f.free:SetJustifyH("LEFT")
   f.free:SetWordWrap(false)
 end

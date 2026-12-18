@@ -8,7 +8,7 @@ The addon is still being tested.
 
 - One resizable, movable window in place of the backpack and bags 1-4. It opens and closes exactly like the game's bags (B key, bag buttons, vendor, mailbox…)
 - Categories, each titled `Title (slots)` and collapsible with +/- (saved per character): quest items, bound gear, tradable gear, consumables, materials, ammunition, other, trash (with its total sell price), one per special bag (herb bag, quiver…: its free slots, titled with its total size), empty slots
-- Slots fill the window's width exactly, and a scroll bar appears only when needed
+- Slots fill the window's width exactly, and a scroll bar appears only when needed; the zoom buttons in the bottom bar make them bigger or smaller, one column at a time
 - Items never move under the mouse: the grid re-sorts only once the mouse has left the window, no item is held, and no vendor, bank, trade, mail or auction window is open
 - Item locking: click the lock in the title bar, then click items to lock or unlock them. Locked items get their own category and a lock badge, and they can't be sold, traded, mailed or auctioned until unlocked
 - Three tabs: Bags, Quests (quest items), Materials (materials and the special bags' free slots); the search covers them all

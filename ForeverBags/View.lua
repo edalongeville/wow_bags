@@ -252,6 +252,7 @@ function UI:Relayout()
   local view = f:GetHeight() - K.TITLE_H - K.FOOTER_H
   local cats, collapsed = self:ShownCategories()
   local lay = Layout.Fit(cats, collapsed, width, view, ns.db.settings.slotSize, K.SCROLLBAR_W)
+  self.gridWidth = lay.width
 
   self.scroll:SetPoint("BOTTOMRIGHT", -(K.PAD + (lay.scroll and K.SCROLLBAR_W or 0)), K.FOOTER_H)
   if self.scrollBar then self.scrollBar:SetShown(lay.scroll and true or false) end
@@ -297,6 +298,17 @@ function UI:Relayout()
   UpdateFoldButton()
   self:UpdateTabs()
   self:UpdateButtons()
+end
+
+-- Zoom buttons: one column less (delta = 1, bigger slots) or more (-1, smaller), the slots
+-- stretched to fill the width. The new size is saved (account-wide), so resizing the window keeps
+-- about that size. Nothing happens past the 24-64 px limits.
+function UI:Zoom(delta)
+  if not self.gridWidth then return end
+  local size = Layout.StepSize(self.gridWidth, ns.db.settings.slotSize, delta, ns.MIN_SLOT, ns.MAX_SLOT)
+  if not size then return end
+  ns.db.settings.slotSize = size
+  self:Relayout()
 end
 
 function UI:UpdateButtons()
