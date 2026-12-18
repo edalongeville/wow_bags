@@ -80,6 +80,11 @@ function M.load(opts)
   M.bags = bags
 
   _G.ForeverBagsDB, _G.ForeverBagsCharDB = opts.db, opts.charDB
+  -- windows a previous test may have opened
+  for _, name in ipairs({ "MerchantFrame", "BankFrame", "TradeFrame", "MailFrame", "AuctionFrame",
+    "AuctionHouseFrame", "MerchantSellAllJunkButton", "ContainerFrameCombinedBags" }) do
+    _G[name] = nil
+  end
   _G.SlashCmdList = {}
   _G.UISpecialFrames = {}
   _G.UIParent = newFrame("Frame", "UIParent")

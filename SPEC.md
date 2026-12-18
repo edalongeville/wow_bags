@@ -54,7 +54,7 @@ Quality (best first), then item class and subclass, then item level (highest fir
 
 *(v0.2.0)*
 
-- A lock button, left of the search field, turns **lock mode** on and off. In lock mode the window's outline turns red, locked items get a red outline and the other items are greyed out (desaturated and darkened) so the locked ones stand out *(v0.4.1)*, and the title becomes "Lock mode" (*Mode verrouillage*); the full instructions are in the lock button's tooltip. The title never runs past the lock button: a title too long for the window ends with "…" *(v0.3.1)*. Clicking an item locks it, and clicking a locked item unlocks it. Empty slots are not affected. Lock mode ends when the lock button is clicked again or the window closes. Items keep their place during lock mode, and the window re-sorts once it ends (see [Stable layout](#stable-layout)).
+- A lock button, left of the search field, turns **lock mode** on and off. In lock mode the window's outline turns red, locked items get a red outline and the other items are greyed out (desaturated and darkened) so the locked ones stand out *(v0.4.1)*, and the title becomes "Lock mode" (*Mode verrouillage*); the full instructions are in the lock button's tooltip. The title never runs past the lock button: a title too long for the window ends with "…" *(v0.3.1)*. Clicking an item locks it, and clicking a locked item unlocks it. Empty slots are not affected. Lock mode ends when the lock button is clicked again or the window closes. Items keep their place during lock mode, and the window re-sorts as soon as it ends, even with the mouse over it *(v0.6.2)* (see [Stable layout](#stable-layout)).
 - A lock applies to the **item ID**: every copy of that item is locked, in any slot. Locks are saved **per character** (`ForeverBagsCharDB.locked`).
 - Locked items go to the **Locked** category, shown first, whatever bag they are in. Every locked item shows a small lock badge in its top-right corner.
 - **Protection:** while a vendor, trade, mail or auction window is open, a click on a locked item in our window is caught and does nothing except show "<item> is locked: unlock it to sell or trade it." in the error area. Picking up a locked item by any other path while such a window is open is undone at once (post-hook on `PickupContainerItem`), and a locked item already on the cursor when such a window opens is put back. Outside those windows, locked items can be used, equipped and moved as usual.
@@ -75,6 +75,7 @@ Re-sorting the grid while the player is clicking would move items under the curs
 - an item is held on the cursor
 - lock mode is on
 - (not right after a click on the sort button, see [Sort button](#sort-button))
+- (not for 1 second after an item leaves the cursor, a split stack or a moved item dropped in the bags: the player moved it on purpose, so it joins its category at once; a vendor, bank, trade, mail or auction window still freezes the layout *(v0.6.2)*)
 - a vendor, bank, trade, mail or auction window is open
 
 While the layout is frozen, every slot keeps its place and only its contents update: a sold item leaves an empty slot where it was, and a new item appears in the slot it landed in. The window re-sorts within about 0.2 s once nothing holds it frozen. Collapsing a category, resizing the window and reopening the window always lay it out again.
