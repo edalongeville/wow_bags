@@ -266,7 +266,9 @@ local function NewHeader()
   h.sep = UI.child:CreateTexture(nil, "ARTWORK")
   h.sep:SetHeight(1)
   h.sep:SetColorTexture(1, 1, 1, 0.2)
+  h:SetScript("OnReceiveDrag", function() ns.PlaceCursorItem() end)
   h:SetScript("OnClick", function(self)
+    if ns.PlaceCursorItem() then return end -- holding an item: drop it in a free slot
     if self.key == "search" then return end -- the results cannot be collapsed
     ns.collapsed[self.key] = (not ns.collapsed[self.key]) or nil
     UI:Relayout()
@@ -519,6 +521,22 @@ function UI:Create()
   child:SetSize(1, 1)
   scroll:SetScrollChild(child)
   self.child = child
+
+  -- drop anywhere: a click or a drag release on an empty part of the window, with an item on
+  -- the cursor, puts it in the first free slot. The content area takes the mouse for that, and
+  -- passes window drags on to the window.
+  local function Drop() ns.PlaceCursorItem() end
+  for _, area in ipairs({ f, child }) do
+    area:EnableMouse(true)
+    area:HookScript("OnMouseUp", Drop)
+    area:SetScript("OnReceiveDrag", Drop)
+  end
+  child:RegisterForDrag("LeftButton")
+  child:SetScript("OnDragStart", function() f:StartMoving() end)
+  child:SetScript("OnDragStop", function()
+    f:StopMovingOrSizing()
+    UI:SaveGeometry()
+  end)
 
   -- money bar at the bottom, in its own inset like the default bags
   local bar
@@ -810,6 +828,10 @@ function UI:UpdateFooter()
     total = total + bag.size
     free = free + (ns.Try(ns.Container("GetContainerNumFreeSlots"), bag.bag) or 0)
   end
-  f.free:SetText(L["Free: %d/%d"]:format(free, total))
+  if ns.HoldingItem() then
+    f.free:SetText("|cff33ff99" .. L["Click to put it in a free slot"] .. "|r")
+  else
+    f.free:SetText(L["Free: %d/%d"]:format(free, total))
+  end
   f.money:SetText(Money(GetMoney and GetMoney() or 0))
 end
