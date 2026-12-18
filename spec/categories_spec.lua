@@ -70,20 +70,21 @@ describe("Categories.Build", function()
   local keys = {}
   for i, c in ipairs(cats) do keys[i] = c.key end
 
-  it("orders categories, special bags after the normal ones, trash and empty slots last", function()
-    assert.same({ "gear_bound", "consumables", "bag:Herb Bag", "trash", "empty" }, keys)
+  it("orders categories: items, trash, special bags, then the empty slots", function()
+    assert.same({ "gear_bound", "consumables", "materials", "trash", "bag:Herb Bag", "empty" }, keys)
   end)
 
-  it("leaves out categories without slots", function()
-    for _, c in ipairs(cats) do assert.is_true(#c.slots > 0) end
+  it("puts items of a special bag in their own category", function()
+    assert.equal("Peacebloom", cats[3].slots[1].item.name)
+    assert.equal(1, cats[3].slots[1].bag)
   end)
 
-  it("merges special bags of the same name, items first then their empty slots", function()
-    local herb = cats[3]
+  it("gives a special bag only its free slots, titled with its total slots (same-name bags merged)", function()
+    local herb = cats[5]
     assert.equal("Herb Bag", herb.title)
-    assert.equal(5, #herb.slots)
-    assert.equal("Peacebloom", herb.slots[1].item.name)
-    for i = 2, 5 do assert.is_nil(herb.slots[i].item) end
+    assert.equal(4, #herb.slots)
+    for _, rec in ipairs(herb.slots) do assert.is_nil(rec.item) end
+    assert.equal(5, herb.total)
     assert.equal("Herb Bag (5)", C.Title(herb))
   end)
 
@@ -93,7 +94,19 @@ describe("Categories.Build", function()
   end)
 
   it("puts the normal bags' empty slots in the last category", function()
-    assert.equal(2, #cats[5].slots)
+    assert.equal(2, #cats[6].slots)
+  end)
+
+  it("keeps a full special bag's title, and leaves out other empty categories", function()
+    local full = C.Build({ { bag = 0, size = 1, family = 0 }, { bag = 1, size = 1, family = 8, name = "Quiver" } }, {
+      { bag = 0, slot = 1, item = { classID = CL.Consumable, quality = 1 } },
+      { bag = 1, slot = 1, item = { classID = CL.Projectile, quality = 1 } },
+    })
+    local k = {}
+    for i, c in ipairs(full) do k[i] = c.key end
+    assert.same({ "consumables", "ammo", "bag:Quiver" }, k)
+    assert.equal(0, #full[3].slots)
+    assert.equal("Quiver (1)", C.Title(full[3]))
   end)
 end)
 
