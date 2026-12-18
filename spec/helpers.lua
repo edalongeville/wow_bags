@@ -79,6 +79,8 @@ function FrameMethods.GetNormalTexture(self)
   self._normal = self._normal or newFrame("Texture", nil, self)
   return self._normal
 end
+function FrameMethods.SetAtlas(self, a) self._atlas = a end
+function FrameMethods.GetAtlas(self) return self._atlas end
 function FrameMethods.SetVertexColor(self, r, g, b) self._color = { r, g, b } end
 function FrameMethods.GetVertexColor(self) local c = self._color or { 1, 1, 1 } return c[1], c[2], c[3] end
 function FrameMethods.GetRegions(self) return unpack(self._regions or {}) end
