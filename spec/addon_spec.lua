@@ -265,6 +265,21 @@ describe("ForeverBags", function()
     assert.equal(2, sorted)
   end)
 
+  it("re-sorts at once after the sort button, even with the mouse over the window", function()
+    local ns = setup()
+    _G.C_Container.SortBags = function() H.bags[0].items[1] = nil end -- the sort empties a slot
+    ToggleAllBags(); H.runTimers()
+    ns.UI.frame._mouseOver = true
+    ns.UI.frame.sort:GetScript("OnClick")(ns.UI.frame.sort)
+    H.fire("BAG_UPDATE", 0); H.runTimers()
+    assert.same({ "quest", "gear_bound", "materials", "bag:Herb Bag", "empty" }, keys(ns))
+    -- later, an ordinary change with the mouse over the window is frozen again
+    H.now = H.now + 10
+    H.bags[0].items[2] = nil
+    H.fire("BAG_UPDATE", 0); H.runTimers()
+    assert.is_true(ns.UI.pendingRebuild)
+  end)
+
   it("shows money with coin icons", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()

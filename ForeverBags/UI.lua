@@ -421,10 +421,27 @@ end
 -- While true, slots keep their place: contents update in place (a sold item leaves an empty
 -- slot) and the re-sort waits. True while the mouse is over the window, an item is held, or a
 -- vendor, bank, trade, mail or auction window is open.
+local function Now()
+  return GetTime and GetTime() or 0
+end
+
+-- After a click on the sort button, the player expects items to move: for a few seconds (more
+-- while the bags keep changing) the window re-sorts even with the mouse over it. Holding an item
+-- or lock mode still freeze it.
+local SORT_WINDOW, SORT_EXTEND = 3, 1.5
+function UI:StartSorting()
+  self.sortUntil = Now() + SORT_WINDOW
+end
+
+function UI:Sorting()
+  return self.sortUntil ~= nil and Now() < self.sortUntil
+end
+
 function UI:Frozen()
   if self.lockMode then return true end
-  if self.frame:IsMouseOver() then return true end
   if GetCursorInfo and GetCursorInfo() then return true end
+  if self:Sorting() then return false end
+  if self.frame:IsMouseOver() then return true end
   for _, name in ipairs(FREEZE_FRAMES) do
     local w = _G[name]
     if w and w.IsShown and w:IsShown() then return true end
@@ -474,6 +491,9 @@ function UI:RequestUpdate(contentsChanged)
     self.updateQueued = false
     local rebuild = self.wantRebuild
     self.wantRebuild = false
+    if rebuild and self:Sorting() then
+      self.sortUntil = math.max(self.sortUntil, Now() + SORT_EXTEND) -- the sort is still moving items
+    end
     if not self.frame:IsShown() then return end
     if rebuild and not self:Frozen() then
       self:Rebuild()

@@ -66,6 +66,7 @@ Quality (best first), then item class and subclass, then item level (highest fir
 - When the client has `C_Container.SortBags` (what the default bags' button calls), it is used: it merges partial stacks of the same item and tidies the bags. Where items sit in the bags does not matter to this window, which sorts by itself.
 - Otherwise the addon merges the stacks itself: it repeatedly moves the smallest partial stack of an item onto the fullest partial stack of the same item (same link), one move at a time, each once the server has finished the previous one (no item locked), until no item has two partial stacks. It stops if the player holds an item on the cursor, and after 200 moves at most. The plan is pure Lua (`Stacks.lua`, unit-tested).
 - `/fbags status` says which of the two is used.
+- A sort is asked for, so the window re-sorts as the items move, even with the mouse over it: for 3 seconds after the click, extended by 1.5 s at each bag change (and during the whole fallback merge). Holding an item or lock mode still freeze the layout *(v0.5.1)*.
 
 ## Stable layout
 
@@ -74,6 +75,7 @@ Re-sorting the grid while the player is clicking would move items under the curs
 - the mouse is over the window
 - an item is held on the cursor
 - lock mode is on
+- (not right after a click on the sort button, see [Sort button](#sort-button))
 - a vendor, bank, trade, mail or auction window is open
 
 While the layout is frozen, every slot keeps its place and only its contents update: a sold item leaves an empty slot where it was, and a new item appears in the slot it landed in. The window re-sorts within about 0.2 s once nothing holds it frozen. Collapsing a category, resizing the window and reopening the window always lay it out again.
