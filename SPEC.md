@@ -41,7 +41,7 @@ Display order:
 5. **Bound gear** (*Équipement lié*): weapons and armour that are soulbound
 6. **Tradable gear** (*Équipement échangeable*): weapons and armour that are not soulbound, unbound BoE included
 7. **Consumables** (*Consommables*): the Consumable and Reagent classes (potions, food, scrolls, spell reagents)
-8. **Materials** (*Matériaux*): the game's "Trade Goods" item class (*Artisanat*), i.e. crafting materials such as ore, bars, herbs, cloth and leather
+8. **Materials** (*Matériaux*): the game's "Trade Goods" item class (*Artisanat*), i.e. crafting materials such as ore, bars, herbs, cloth and leather Also every item whose tooltip says "Crafting Reagent" (*Composant d'artisanat*, the `isCraftingReagent` return of `GetItemInfo`), even when its class is another one, e.g. the Light Feather (class Reagent) *(v0.12.3)*.
 9. **Ammunition** (*Munitions*): the Projectile class, when it sits in a normal bag
 10. **Other** (*Divers*): the catch-all, so every item always has a category (recipes, keys, containers, hearthstone, miscellaneous, and items not in the client cache yet)
 11. **Trash** (*Camelote*): every grey (Poor quality) item, grey gear included. The title line also shows the total vendor sell price of its contents, with stacks counted
