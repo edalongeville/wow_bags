@@ -255,6 +255,16 @@ describe("ForeverBags", function()
     assert.equal(before + 1, H.clearedNew)
   end)
 
+  it("sorts with the game's bag sort when it exists", function()
+    local ns = setup()
+    local sorted = 0
+    _G.C_Container.SortBags = function() sorted = sorted + 1 end
+    ToggleAllBags(); H.runTimers()
+    ns.UI.frame.sort:GetScript("OnClick")(ns.UI.frame.sort)
+    SlashCmdList.FOREVERBAGS("sort")
+    assert.equal(2, sorted)
+  end)
+
   it("shows money with coin icons", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()

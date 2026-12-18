@@ -83,8 +83,8 @@ end
 -- Returns the ordered list of { key, title, special, slots = { slot records }, total, value }.
 -- Every item goes to its category, whatever bag it is in. A special bag (family ~= 0: herb bag,
 -- quiver, reagent bag…) gets a category holding only its free slots, titled with its total
--- number of slots (`total`, free or not); special bags of the same name share one category, and
--- it is shown even when the bag is full. Other categories without a slot are left out.
+-- number of slots (`total`, free or not); special bags of the same name share one category.
+-- Categories without a slot are left out, a full special bag's included.
 -- `value` is the trash's total sell price.
 function C.Build(bags, slots)
   local special, specialOf = {}, {}
@@ -140,7 +140,9 @@ function C.Build(bags, slots)
   end
   for _, key in ipairs(C.ORDER) do emit(groups[key]) end
   emit(groups.trash)
-  for _, g in ipairs(special) do emit(g) end
+  for _, g in ipairs(special) do
+    if #g.slots > 0 then emit(g) end -- a full special bag is not shown
+  end
   emit(groups.empty)
   return out
 end
