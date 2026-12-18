@@ -14,7 +14,7 @@ globals = {
 
 -- WoW API and global strings used (read only).
 read_globals = {
-  "BackdropTemplateMixin", "C_AddOns", "C_Container", "C_Item", "C_Timer", "CloseAllBags", "CooldownFrame_Set",
+  "BackdropTemplateMixin", "C_AddOns", "C_Container", "C_Item", "C_NewItems", "C_Timer", "CloseAllBags", "CooldownFrame_Set",
   "ClearCursor", "CreateFrame", "MerchantFrame", "Enum", "GameTooltip", "UIErrorsFrame", "GetCoinTextureString", "GetCursorInfo", "GetLocale", "GetMoney",
   "HandleModifiedItemClick", "IsModifiedClick", "ItemLocation", "NUM_BAG_SLOTS", "NUM_CONTAINER_FRAMES", "NUM_REAGENTBAG_SLOTS",
   "SetItemButtonCount", "SetItemButtonDesaturated", "SetItemButtonQuality", "SetItemButtonTexture",

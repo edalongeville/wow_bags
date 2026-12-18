@@ -135,6 +135,36 @@ local function Part(b, field, suffix)
   return type(part) == "table" and part or nil
 end
 
+-- The game's bag button glows on items the client marks "new" (retail-style clients mark every
+-- item new at login, and the default bags clear the marks when they close). Our window does not
+-- highlight new items: the glow and its animations are kept hidden.
+local NEW_ITEM_PARTS = { "NewItemTexture", "BattlepayItemTexture" }
+local NEW_ITEM_ANIMS = { "newitemglowAnim", "flashAnim" }
+local function HideNewItemGlow(b)
+  for _, key in ipairs(NEW_ITEM_PARTS) do
+    local part = Part(b, key, key)
+    if part then part:Hide() end
+  end
+  for _, key in ipairs(NEW_ITEM_ANIMS) do
+    local anim = b[key]
+    if type(anim) == "table" and type(anim.Stop) == "function" then anim:Stop() end
+  end
+end
+
+-- For /fbags status: how many shown buttons have a new-item glow part visible.
+function UI:GlowCount()
+  local n = 0
+  for _, b in pairs(buttons) do
+    if b:IsShown() then
+      for _, key in ipairs(NEW_ITEM_PARTS) do
+        local part = Part(b, key, key)
+        if part and part:IsShown() then n = n + 1 end
+      end
+    end
+  end
+  return n
+end
+
 local function UpdateButton(b)
   local bag, slot = b.bagID, b:GetID()
   local info = ns.ContainerItemInfo(bag, slot)
@@ -166,6 +196,8 @@ local function UpdateButton(b)
       quest:Hide()
     end
   end
+
+  HideNewItemGlow(b)
 
   local cd = Part(b, "Cooldown", "Cooldown")
   if cd then
@@ -297,6 +329,8 @@ function UI:Create()
   f:SetScript("OnHide", function()
     UI:SetLockMode(false)
     UI.pendingRebuild = false
+    -- like the default bags: closing the bags clears the "new item" marks
+    if C_NewItems and C_NewItems.ClearAll then ns.Try(C_NewItems.ClearAll) end
     -- closed by Escape or the close button: close the game's bags too, so they stay in step
     if ns.AnyBagOpen() and CloseAllBags then CloseAllBags() end
   end)

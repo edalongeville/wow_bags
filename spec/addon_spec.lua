@@ -231,6 +231,18 @@ describe("ForeverBags", function()
     assert.equal("Quest starters (1)", ns.Categories.Title(ns.UI.cats[2]))
   end)
 
+  it("hides the game's new-item glow and clears the new marks on close", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    local b = buttonOf(0, 1)
+    assert.is_false(b.NewItemTexture:IsShown())
+    assert.is_false(b.newitemglowAnim.playing)
+    assert.equal(0, ns.UI:GlowCount())
+    local before = H.clearedNew
+    ToggleAllBags(); H.runTimers()
+    assert.equal(before + 1, H.clearedNew)
+  end)
+
   it("shows money with coin icons", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()
