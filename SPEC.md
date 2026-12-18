@@ -17,11 +17,11 @@ Status markers: *(v0.1.0)* is implemented, *(later)* is agreed but not built yet
 
 ## Categories
 
-**Tabs** *(v0.10.0)*: three fixed tabs sit in the title bar, at the left, just right of the bag portrait *(v0.10.1; they first hung under the window and looked out of place)*. They are text tabs: the open one in gold, on a faint gold background, underlined in gold; the others in grey. Each is labelled with its number of items. The window has no centred title any more, since the tabs say what is shown:
+**Tabs** *(v0.10.0)*: three fixed tabs sit in the title bar, at the left, just right of the bag portrait *(v0.10.1; they first hung under the window and looked out of place)*. They are text tabs: the open one in gold, on a faint gold background, underlined in gold; the others in grey. Each is labelled with its number of items. Order: Bags, Materials, Quests *(v0.10.3)*. The window has no centred title any more, since the tabs say what is shown:
 
 - **Bags** (*Sacs*): every category not listed below: Locked, gear, Consumables, Ammunition, Other, Trash, Empty slots. Locked items always stay here, even a locked quest item or material, so all locked items are in one place.
-- **Quests** (*Quêtes*): Usable quest items, Quest starters, Quest items.
 - **Materials** (*Matériaux*): Materials, and the special bags' free slots (those bags only take materials).
+- **Quests** (*Quêtes*): Usable quest items, Quest starters, Quest items.
 
 The tab left open is the one shown when the bags reopen (per character). The search looks in every tab: while searching, the results show whatever the open tab. Dropping a held item (see [Drop anywhere](#drop-anywhere)) works from every tab and always uses the first free slot. The +/- button collapses or expands the categories of the open tab only. The tabs are fixed; choosing which category goes in which tab is not planned.
 

@@ -153,7 +153,7 @@ end
 
 -- Tabs (fixed): quest items, materials (with the special bags' free slots), and everything else.
 -- Locked items stay in the main tab, whatever they are.
-C.TABS = { "bags", "quests", "materials" }
+C.TABS = { "bags", "materials", "quests" }
 local TAB_OF = { quest_usable = "quests", quest_start = "quests", quest = "quests", materials = "materials" }
 function C.TabOf(cat)
   if cat.special then return "materials" end

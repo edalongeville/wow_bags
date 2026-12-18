@@ -413,14 +413,14 @@ describe("ForeverBags", function()
     assert.same({ "locked", "gear_bound", "trash", "empty" }, shownKeys()) -- locked stays in the main tab
     local tabs = ns.UI.frame.tabs
     assert.equal("Bags (3)", tabs[1]:GetText())
-    assert.equal("Quests (0)", tabs[2]:GetText())
-    assert.equal("Materials (1)", tabs[3]:GetText())
-    tabs[3]:GetScript("OnClick")(tabs[3])
+    assert.equal("Materials (1)", tabs[2]:GetText())
+    assert.equal("Quests (0)", tabs[3]:GetText())
+    tabs[2]:GetScript("OnClick")(tabs[2])
     assert.same({ "materials", "bag:Herb Bag" }, shownKeys())
     assert.is_true(buttonOf(1, 2):IsShown())   -- Peacebloom
     assert.is_false(buttonOf(0, 2):IsShown())  -- the sword is in another tab
     assert.equal("materials", ForeverBagsCharDB.tab) -- kept for next time
-    tabs[2]:GetScript("OnClick")(tabs[2])
+    tabs[3]:GetScript("OnClick")(tabs[3])
     assert.same({}, shownKeys())
   end)
 
