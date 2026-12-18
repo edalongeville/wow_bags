@@ -8,9 +8,11 @@ local Categories, Layout = ns.Categories, ns.Layout
 local UI = {}
 ns.UI = UI
 
-local PAD = 8            -- inner margin
-local TITLE_H = 26       -- title bar
-local FOOTER_H = 24      -- money and free slots
+local PAD = 10           -- inner margin
+local TITLE_H = 66       -- title bar + search row, above the items
+local FOOTER_H = 34      -- money bar, below the items
+local SEARCH_Y = -36     -- search row, from the top
+local PORTRAIT_W = 58    -- room taken by the portrait at the top left
 local SCROLLBAR_W = 22   -- room taken by the scroll bar, when there is one
 local BASE = 37          -- an item button's natural size; other sizes are made by scaling
 local MIN_W, MIN_H = 200, 160
@@ -26,7 +28,7 @@ local LOCK_RED = { 0.9, 0.1, 0.1 } -- lock mode: window border and locked items'
 local DIM = 0.55                     -- lock mode: brightness of the items that are not locked
 -- the lock texture has wide transparent margins: these sizes give a clearly visible padlock
 local LOCK_BADGE = 26   -- on an item (37 px button, scaled with it)
-local LOCK_BUTTON = 32  -- in the title bar, as tall as the close button
+local LOCK_BUTTON = 30  -- left of the search field
 local LOCK_OFF = "Interface\\Buttons\\LockButton-Unlocked-Up"
 
 local buttons, holders, headers = {}, {}, {}
@@ -203,6 +205,15 @@ local function UpdateButton(b)
     if dim then icon:SetVertexColor(DIM, DIM, DIM) else icon:SetVertexColor(1, 1, 1) end
   end
   b.dimmed = dim or nil
+
+  -- search: items that do not match are dimmed, as in the default bags
+  local filtered = UI.Filtered(info)
+  b.filtered = filtered or nil
+  if type(b.SetMatchesSearch) == "function" then
+    ns.Try(b.SetMatchesSearch, b, not filtered)
+  end
+  local overlay = Part(b, "searchOverlay", "SearchOverlay")
+  if overlay then overlay:SetShown(filtered) end
   for _, edge in ipairs(b.lockOutline or {}) do
     edge:SetShown((UI.lockMode and locked) and true or false)
   end
@@ -262,6 +273,99 @@ local function NewHeader()
   return h
 end
 
+------------------------------------------------------------------------------------------------
+-- Search. The game's bag search (C_Container.SetItemSearch) marks matching items itself
+-- (GetContainerItemInfo().isFiltered = no match) and fires INVENTORY_SEARCH_UPDATE; without it,
+-- the item name is matched here.
+
+function UI:SearchText()
+  local box = self.searchBox
+  local text = box and box.GetText and box:GetText() or ""
+  return (text or ""):match("^%s*(.-)%s*$")
+end
+
+-- true when the item does not match the search (it is dimmed, like in the default bags)
+local function Filtered(info)
+  if not info then return false end
+  if C_Container and C_Container.SetItemSearch then return info.isFiltered and true or false end
+  local text = UI:SearchText()
+  if text == "" then return false end
+  local name = ns.Try((C_Item and C_Item.GetItemInfo) or _G.GetItemInfo, info.hyperlink or info.itemID)
+  return not (name and name:lower():find(text:lower(), 1, true))
+end
+UI.Filtered = Filtered
+
+------------------------------------------------------------------------------------------------
+-- The window's look: the game's portrait frame, then the default bag window's outline and
+-- background copied onto it, so it looks like the default bags whatever Forever draws them with.
+-- Falls back to a plain dark frame. `UI.look` says what was used (/fbags status).
+
+local function CopyTexture(from, to)
+  if type(from) ~= "table" or type(to) ~= "table" or not from.GetObjectType then return false end
+  local atlas = from.GetAtlas and from:GetAtlas()
+  if atlas and to.SetAtlas then
+    to:SetAtlas(atlas)
+  elseif from.GetTexture and from:GetTexture() then
+    to:SetTexture(from:GetTexture())
+  else
+    return false
+  end
+  if from.GetVertexColor then to:SetVertexColor(from:GetVertexColor()) end
+  if from.GetAlpha then to:SetAlpha(from:GetAlpha()) end
+  return true
+end
+
+local function DefaultBagFrame()
+  local cb = _G.ContainerFrameCombinedBags
+  if type(cb) == "table" then return cb end
+  return _G.ContainerFrame1
+end
+
+function UI:CopyDefaultLook()
+  local f, src = self.frame, DefaultBagFrame()
+  self.look.source = src and src.GetName and src:GetName() or nil
+  if not src then return end
+  local layout = type(src.NineSlice) == "table" and src.NineSlice.layoutType
+  if layout and f.NineSlice and NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
+    if ns.Try(function() NineSliceUtil.ApplyLayoutByName(f.NineSlice, layout) return true end) then
+      self.look.layout = layout
+    end
+  end
+  for _, key in ipairs({ "Bg", "Background" }) do
+    if CopyTexture(src[key], f.Bg) then
+      self.look.background = key
+      break
+    end
+  end
+end
+
+function UI:SetTitle(text)
+  self.titleText = text
+  local f = self.frame
+  if f.SetTitle then
+    ns.Try(f.SetTitle, f, text)
+  elseif f.title then
+    f.title:SetText(text)
+  end
+end
+
+-- Lock mode colours the outline red; nil = the normal outline.
+function UI:SetBorderColor(r, g, b)
+  local f = self.frame
+  local ns9 = f.NineSlice
+  if type(ns9) == "table" then
+    if ns9.SetBorderColor then
+      ns.Try(ns9.SetBorderColor, ns9, r or 1, g or 1, b or 1, 1)
+    elseif ns9.GetRegions then
+      for _, region in ipairs({ ns9:GetRegions() }) do
+        if region.SetVertexColor then region:SetVertexColor(r or 1, g or 1, b or 1) end
+      end
+    end
+  elseif f.SetBackdropBorderColor then
+    f:SetBackdropBorderColor(r or 0.6, g or 0.6, b or 0.6, 1)
+  end
+end
+
 local function Money(copper)
   return ns.Money.Format(copper)
 end
@@ -269,16 +373,12 @@ end
 ------------------------------------------------------------------------------------------------
 -- Window
 
-function UI:Create()
+local function NewWindow()
+  for _, template in ipairs({ "PortraitFrameTemplate", "ButtonFrameTemplate" }) do
+    local ok, f = pcall(CreateFrame, "Frame", "ForeverBagsFrame", UIParent, template)
+    if ok and f then return f, template end
+  end
   local f = CreateFrame("Frame", "ForeverBagsFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  self.frame = f
-  f:SetFrameStrata("MEDIUM")
-  f:SetToplevel(true)
-  f:SetClampedToScreen(true)
-  f:SetMovable(true)
-  f:SetResizable(true)
-  f:EnableMouse(true)
-  if f.SetResizeBounds then f:SetResizeBounds(MIN_W, MIN_H) elseif f.SetMinResize then f:SetMinResize(MIN_W, MIN_H) end
   if f.SetBackdrop then
     f:SetBackdrop({
       bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -286,58 +386,99 @@ function UI:Create()
       tile = true, tileSize = 16, edgeSize = 16,
       insets = { left = 4, right = 4, top = 4, bottom = 4 },
     })
-    f:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
+    f:SetBackdropColor(0.1, 0.07, 0.04, 0.9)
     f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
   end
-
   f.title = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-  f.title:SetPoint("TOPLEFT", PAD + 2, -8)
-  -- stops before the sort, lock and close buttons; a title too long for a narrow window ends with "…"
-  f.title:SetPoint("TOPRIGHT", -86, -8)
-  f.title:SetJustifyH("LEFT")
-  f.title:SetWordWrap(false)
-  f.title:SetText(L["Bags"])
-
+  f.title:SetPoint("TOP", 0, -8)
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
+  return f, "backdrop"
+end
 
-  local lock = CreateFrame("Button", nil, f)
-  lock:SetSize(LOCK_BUTTON, LOCK_BUTTON)
-  lock:SetPoint("RIGHT", close, "LEFT", 2, 0)
-  lock:SetNormalTexture(LOCK_OFF)
-  lock:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  lock:SetScript("OnClick", function() UI:SetLockMode(not UI.lockMode) end)
-  lock:SetScript("OnEnter", function(btn)
+local function IconButton(parent, w, h)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(w, h)
+  b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  return b
+end
+
+local function Tooltip(b, title, text)
+  b:SetScript("OnEnter", function(btn)
     GameTooltip:SetOwner(btn, "ANCHOR_TOP")
-    GameTooltip:SetText(L["Lock items"])
-    GameTooltip:AddLine(L["LOCK_HELP"], 1, 1, 1, true)
+    GameTooltip:SetText(title)
+    GameTooltip:AddLine(text, 1, 1, 1, true)
     GameTooltip:Show()
   end)
-  lock:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+function UI:Create()
+  local f, template = NewWindow()
+  self.frame = f
+  self.look = { template = template }
+  f:SetFrameStrata("MEDIUM")
+  f:SetToplevel(true)
+  f:SetClampedToScreen(true)
+  f:SetMovable(true)
+  f:SetResizable(true)
+  f:EnableMouse(true)
+  if f.SetResizeBounds then f:SetResizeBounds(MIN_W, MIN_H) elseif f.SetMinResize then f:SetMinResize(MIN_W, MIN_H) end
+
+  -- portrait: the backpack, like the default bags
+  if f.SetPortraitToAsset then
+    ns.Try(f.SetPortraitToAsset, f, "Interface\\Buttons\\Button-Backpack-Up")
+  elseif f.portrait and SetPortraitToTexture then
+    ns.Try(SetPortraitToTexture, f.portrait, "Interface\\Buttons\\Button-Backpack-Up")
+  end
+  self:SetTitle(L["Bags"])
+  if type(f.Bg) == "table" and f.Bg.SetAlpha then f.Bg:SetAlpha(0.9) end
+  self:CopyDefaultLook()
+
+  -- search row: lock | search field | sort, right of the portrait (like the default bags)
+  local lock = IconButton(f, LOCK_BUTTON, LOCK_BUTTON)
+  lock:SetPoint("TOPLEFT", PORTRAIT_W, SEARCH_Y + 6)
+  lock:SetNormalTexture(LOCK_OFF)
+  lock:SetScript("OnClick", function() UI:SetLockMode(not UI.lockMode) end)
+  Tooltip(lock, L["Lock items"], L["LOCK_HELP"])
   f.lock = lock
 
-  -- sort button (left of the lock): the game's bag sort, which merges partial stacks
-  local sort = CreateFrame("Button", nil, f)
-  sort:SetSize(24, 24)
-  sort:SetPoint("RIGHT", lock, "LEFT", 2, 0)
+  local sort = IconButton(f, 26, 26)
+  sort:SetPoint("TOPRIGHT", -PAD, SEARCH_Y + 4)
   local atlasOK = sort.SetNormalAtlas and ns.Try(function()
     sort:SetNormalAtlas("bags-button-autosort-up")
     sort:SetPushedAtlas("bags-button-autosort-down")
     return sort:GetNormalTexture() ~= nil
   end)
-  if not atlasOK then
-    sort:SetNormalTexture("Interface\\Icons\\INV_Pet_Broom")
-  end
-  sort:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  if not atlasOK then sort:SetNormalTexture("Interface\\Icons\\INV_Pet_Broom") end
   sort:SetScript("OnClick", function() ns.SortBags() end)
-  sort:SetScript("OnEnter", function(btn)
-    GameTooltip:SetOwner(btn, "ANCHOR_TOP")
-    GameTooltip:SetText(L["Sort bags"])
-    GameTooltip:AddLine(L["SORT_HELP"], 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  sort:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  Tooltip(sort, L["Sort bags"], L["SORT_HELP"])
+  -- only the game's own sort: no button without it
+  sort:SetShown(ns.CanSort())
   f.sort = sort
+
+  local box
+  for _, t in ipairs({ "BagSearchBoxTemplate", "SearchBoxTemplate", "InputBoxTemplate" }) do
+    local ok, b = pcall(CreateFrame, "EditBox", "ForeverBagsSearchBox", f, t)
+    if ok and b then
+      box = b
+      self.look.search = t
+      break
+    end
+  end
+  box:SetHeight(20)
+  box:SetAutoFocus(false)
+  box:SetPoint("TOPLEFT", lock, "TOPRIGHT", 6, -4)
+  box:SetPoint("RIGHT", sort:IsShown() and sort or f, sort:IsShown() and "LEFT" or "RIGHT", -6, 0)
+  -- the game's search, set here whatever the template does (setting it twice is harmless)
+  box:HookScript("OnTextChanged", function(eb)
+    if C_Container and C_Container.SetItemSearch then
+      ns.Try(C_Container.SetItemSearch, eb:GetText() or "")
+    end
+    UI:RequestUpdate(false)
+  end)
+  box:HookScript("OnEscapePressed", function(eb) eb:ClearFocus() end)
+  self.searchBox = box
 
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
@@ -358,10 +499,26 @@ function UI:Create()
   scroll:SetScrollChild(child)
   self.child = child
 
-  f.free = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  f.free:SetPoint("BOTTOMLEFT", PAD + 2, 8)
-  f.money = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  f.money:SetPoint("BOTTOMRIGHT", -PAD - 14, 8)
+  -- money bar at the bottom, in its own inset like the default bags
+  local bar
+  local ok, inset = pcall(CreateFrame, "Frame", nil, f, "InsetFrameTemplate3")
+  if ok and inset then
+    bar = inset
+  else
+    bar = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    if bar.SetBackdrop then
+      bar:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", tile = true, tileSize = 16 })
+      bar:SetBackdropColor(0, 0, 0, 0.5)
+    end
+  end
+  bar:SetPoint("BOTTOMLEFT", PAD, 6)
+  bar:SetPoint("BOTTOMRIGHT", -PAD - 14, 6)
+  bar:SetHeight(FOOTER_H - 10)
+  f.moneyBar = bar
+  f.free = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  f.free:SetPoint("LEFT", 8, 0)
+  f.money = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  f.money:SetPoint("RIGHT", -8, 0)
 
   local grip = CreateFrame("Button", nil, f)
   grip:SetSize(16, 16)
@@ -457,14 +614,8 @@ function UI:SetLockMode(on)
   self.lockMode = on
   local f = self.frame
   f.lock:SetNormalTexture(on and LOCK_ON or LOCK_OFF)
-  f.title:SetText(on and L["Lock mode"] or L["Bags"])
-  if f.SetBackdropBorderColor then
-    if on then
-      f:SetBackdropBorderColor(LOCK_RED[1], LOCK_RED[2], LOCK_RED[3], 1)
-    else
-      f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
-    end
-  end
+  self:SetTitle(on and L["Lock mode"] or L["Bags"])
+  if on then self:SetBorderColor(LOCK_RED[1], LOCK_RED[2], LOCK_RED[3]) else self:SetBorderColor() end
   self:UpdateButtons()
 end
 
