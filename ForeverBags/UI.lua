@@ -602,11 +602,21 @@ function UI:Sorting()
   return self.sortUntil ~= nil and Now() < self.sortUntil
 end
 
+-- After the player drops an item (split stack placed, item moved), they moved it on purpose: for
+-- a moment the window re-sorts even with the mouse over it, so the stack joins its category at
+-- once. A vendor, bank, trade, mail or auction window still freezes it.
+local DROP_WINDOW = 1
+function UI:ItemDropped()
+  self.dropUntil = Now() + DROP_WINDOW
+  self:RequestUpdate(true)
+end
+
 function UI:Frozen()
   if self.lockMode then return true end
   if GetCursorInfo and GetCursorInfo() then return true end
   if self:Sorting() then return false end
-  if self.frame:IsMouseOver() then return true end
+  local dropped = self.dropUntil ~= nil and Now() < self.dropUntil
+  if self.frame:IsMouseOver() and not dropped then return true end
   for _, name in ipairs(FREEZE_FRAMES) do
     local w = _G[name]
     if w and w.IsShown and w:IsShown() then return true end
@@ -624,7 +634,12 @@ function UI:SetLockMode(on)
   f.lock:SetNormalTexture(on and LOCK_ON or LOCK_OFF)
   self:SetTitle(on and L["Lock mode"] or L["Bags"])
   if on then self:SetBorderColor(LOCK_RED[1], LOCK_RED[2], LOCK_RED[3]) else self:SetBorderColor() end
-  self:UpdateButtons()
+  if not on and self.pendingRebuild and f:IsShown() then
+    -- leaving lock mode is the player's own click: sort the newly locked items in at once
+    self:Rebuild()
+  else
+    self:UpdateButtons()
+  end
 end
 
 function UI:ShieldClick(b)

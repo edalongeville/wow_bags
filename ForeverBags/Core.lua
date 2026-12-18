@@ -463,6 +463,18 @@ for _, e in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRADE_SHOW", "TRADE_CL
   handlers[e] = ProtectedChanged
 end
 
+-- An item leaving the cursor (a split stack or a moved item dropped in the bags) re-sorts the
+-- window at once (UI:ItemDropped). CURSOR_CHANGED on retail-style clients, CURSOR_UPDATE on older.
+local heldItem = false
+local function CursorChanged()
+  local kind = GetCursorInfo and GetCursorInfo()
+  local holding = kind == "item"
+  if heldItem and not holding then ns.UI:ItemDropped() end
+  heldItem = holding
+end
+handlers.CURSOR_CHANGED = CursorChanged
+handlers.CURSOR_UPDATE = CursorChanged
+
 function handlers.PLAYER_MONEY()
   ns.UI:UpdateFooter()
 end

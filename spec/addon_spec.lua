@@ -180,11 +180,12 @@ describe("ForeverBags", function()
     assert.is_true(shirt._desat)
     assert.is_false(shirt.lockOutline[1]:IsShown())
     assert.same({ "quest", "gear_bound", "materials", "trash", "bag:Herb Bag", "empty" }, keys(ns)) -- no move yet
+    ns.UI.frame._mouseOver = true -- the player just clicked the lock button
     ns.UI:SetLockMode(false)
     assert.is_false(sword.lockOutline[1]:IsShown()) -- outline only in lock mode
     assert.is_true(sword.lockBadge:IsShown())
     assert.is_nil(shirt.dimmed)
-    ns.UI.frame:GetScript("OnUpdate")(ns.UI.frame, 0.5)
+    -- re-sorted at once, mouse over the window or not
     assert.same({ "locked", "quest", "materials", "trash", "bag:Herb Bag", "empty" }, keys(ns))
     assert.is_false(sword.shield:IsShown())
     -- unlock
@@ -322,6 +323,24 @@ describe("ForeverBags", function()
     local out = table.concat(H.printed, "\n")
     assert.matches("default bag window: ContainerFrameCombinedBags", out, 1, true)
     assert.matches("ours: template=PortraitFrameTemplate", out, 1, true)
+  end)
+
+  it("re-sorts at once after an item is dropped from the cursor, even with the mouse over the window", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    ns.UI.frame._mouseOver = true
+    H.cursor = 2                         -- the player picks the sword up…
+    H.fire("CURSOR_CHANGED")
+    H.cursor = nil                       -- …and drops it in a free slot
+    H.bags[0].items[3], H.bags[0].items[2] = H.bags[0].items[2], nil
+    H.fire("CURSOR_CHANGED")
+    H.fire("BAG_UPDATE", 0); H.runTimers()
+    assert.is_falsy(ns.UI.pendingRebuild)
+    assert.equal(3, ns.UI.cats[2].slots[1].slot) -- gear_bound now shows slot 3
+    -- but a vendor window still freezes it
+    _G.MerchantFrame = H.newFrame("Frame", "MerchantFrame")
+    H.cursor = 2; H.fire("CURSOR_CHANGED"); H.cursor = nil; H.fire("CURSOR_CHANGED")
+    assert.is_true(ns.UI:Frozen())
   end)
 
   it("shows money with coin icons", function()
