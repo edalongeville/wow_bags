@@ -88,18 +88,39 @@ local function BuildItem(bag, slot, info)
   return item, name == nil
 end
 
-ns.FIRST_BAG = 0
-ns.LAST_BAG = NUM_BAG_SLOTS or 4
+-- The bags this addon shows: the backpack (0), bags 1-4 and, on retail-style clients, the
+-- reagent bag (Enum.BagIndex.ReagentBag, 5; "Sac de composants"). Bank bags are not ours.
+ns.BAGS, ns.IS_BAG = {}, {}
+ns.REAGENT_BAG = nil
+local function AddBag(id)
+  if id and not ns.IS_BAG[id] then
+    ns.BAGS[#ns.BAGS + 1] = id
+    ns.IS_BAG[id] = true
+  end
+end
+for bag = 0, (NUM_BAG_SLOTS or 4) do AddBag(bag) end
+do
+  local index = type(Enum) == "table" and type(Enum.BagIndex) == "table" and Enum.BagIndex.ReagentBag
+  if not index and (tonumber(NUM_REAGENTBAG_SLOTS) or 0) > 0 then
+    index = (NUM_BAG_SLOTS or 4) + 1
+  end
+  if index then
+    ns.REAGENT_BAG = index
+    AddBag(index)
+  end
+end
 
 -- Reads the backpack and the four bags. Returns bags, slots (see Categories.Build) and
 -- whether some item was not in the client's cache yet (GET_ITEM_INFO_RECEIVED will follow).
 function ns.Collect()
   local bags, slots, pending = {}, {}, false
-  for bag = ns.FIRST_BAG, ns.LAST_BAG do
+  for _, bag in ipairs(ns.BAGS) do
     local size = Try(Container("GetContainerNumSlots"), bag) or 0
     if size > 0 then
       local family = 0
       if bag > 0 then family = select(2, Try(Container("GetContainerNumFreeSlots"), bag)) or 0 end
+      -- the reagent bag only takes reagents: always its own category, whatever family it reports
+      if bag == ns.REAGENT_BAG and family == 0 then family = -1 end
       local name = bag > 0 and Try(Container("GetBagName"), bag) or nil
       bags[#bags + 1] = { bag = bag, size = size, family = family, name = name }
       for slot = 1, size do
@@ -133,7 +154,7 @@ end
 local function Managed(cf)
   if Combined(cf) then return true end
   local id = cf:GetID()
-  return id and id >= ns.FIRST_BAG and id <= ns.LAST_BAG
+  return id and ns.IS_BAG[id] or false
 end
 
 -- Every bag window the client has: ContainerFrame1..N, the frames listed by the container
@@ -313,10 +334,13 @@ function ns.Status()
       tostring(hooked[cf] or false)))
   end
   local bags = 0
-  for bag = ns.FIRST_BAG, ns.LAST_BAG do
-    bags = bags + (Try(Container("GetContainerNumSlots"), bag) or 0)
+  local list = {}
+  for _, bag in ipairs(ns.BAGS) do
+    local n = Try(Container("GetContainerNumSlots"), bag) or 0
+    bags = bags + n
+    list[#list + 1] = bag .. ":" .. n
   end
-  ns.Print(bags .. " slots in bags 0-" .. ns.LAST_BAG)
+  ns.Print(bags .. " slots in bags " .. table.concat(list, " "))
 end
 
 ------------------------------------------------------------------------------------------------

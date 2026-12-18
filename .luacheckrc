@@ -15,8 +15,8 @@ globals = {
 -- WoW API and global strings used (read only).
 read_globals = {
   "BackdropTemplateMixin", "C_AddOns", "C_Container", "C_Item", "C_Timer", "CloseAllBags", "CooldownFrame_Set",
-  "CreateFrame", "GameTooltip", "GetCoinTextureString", "GetCursorInfo", "GetLocale", "GetMoney",
-  "HandleModifiedItemClick", "IsModifiedClick", "ItemLocation", "NUM_BAG_SLOTS", "NUM_CONTAINER_FRAMES",
+  "CreateFrame", "Enum", "GameTooltip", "GetCoinTextureString", "GetCursorInfo", "GetLocale", "GetMoney",
+  "HandleModifiedItemClick", "IsModifiedClick", "ItemLocation", "NUM_BAG_SLOTS", "NUM_CONTAINER_FRAMES", "NUM_REAGENTBAG_SLOTS",
   "SetItemButtonCount", "SetItemButtonDesaturated", "SetItemButtonQuality", "SetItemButtonTexture",
   "TEXTURE_ITEM_QUEST_BANG", "TEXTURE_ITEM_QUEST_BORDER", "ToggleAllBags", "UIParent",
   "UpdateContainerFrameAnchors", "hooksecurefunc", "tinsert",
@@ -26,4 +26,4 @@ files["ForeverBags/Locales.lua"] = { max_line_length = false }
 
 -- the specs stub the game's API, so they write the game's globals
 files["spec/"] = { std = "+busted", globals = { "_G" }, allow_defined_top = true, max_line_length = 150,
-  read_globals = { "ToggleAllBags", "ContainerFrame1", "ContainerFrameCombinedBags", "MerchantFrame", "SlashCmdList" } }
+  read_globals = { "ToggleAllBags", "ContainerFrame1", "ContainerFrame2", "ContainerFrameCombinedBags", "MerchantFrame", "SlashCmdList" } }

@@ -82,6 +82,7 @@ function M.load(opts)
   _G.UISpecialFrames = {}
   _G.UIParent = newFrame("Frame", "UIParent")
   _G.NUM_BAG_SLOTS = 4
+  _G.Enum = opts.reagentBag and { BagIndex = { ReagentBag = 5 } } or nil
   _G.NUM_CONTAINER_FRAMES = 13
   _G.GetLocale = function() return opts.locale or "enUS" end
   _G.print = function(...) M.printed[#M.printed + 1] = table.concat({ ... }, " ") end
@@ -109,13 +110,18 @@ function M.load(opts)
   _G.SetItemButtonQuality = function(b, q) b._quality = q end
   _G.CooldownFrame_Set = function() end
   _G.CloseAllBags = function()
-    if opts.combined then _G.ContainerFrameCombinedBags:Hide() end
+    if opts.combined then _G.ContainerFrameCombinedBags:Hide(); _G.ContainerFrame2:Hide() end
     for i = 1, 13 do local cf = _G["ContainerFrame" .. i]; if cf:IsShown() and cf:GetID() <= 4 then cf:Hide() end end
   end
   _G.ToggleAllBags = function()
     if opts.combined then
       local cb = _G.ContainerFrameCombinedBags
-      cb:SetShown(not cb:IsShown())
+      local open = not cb:IsShown()
+      cb:SetShown(open)
+      if opts.reagentBag then -- retail opens the reagent bag in its own window
+        local rf = _G.ContainerFrame2
+        if open then rf:SetID(5); rf:Show() else rf:Hide() end
+      end
       return
     end
     local open = _G.ContainerFrame1:IsShown()

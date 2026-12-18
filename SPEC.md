@@ -6,7 +6,7 @@ Status markers: *(v0.1.0)* is implemented, *(later)* is agreed but not built yet
 
 ## Window
 
-- One window replaces the backpack and bags 1-4 *(v0.1.0)*. It opens and closes on every path the game uses for its own bags: the B key, the bag buttons, and automatic opening at a vendor, mailbox, bank or auction house. The game's bag windows still open and close as usual, but they are invisible and moved off screen. Our window is open exactly while one of them is open, so the two never get out of step. Both the classic per-bag windows (`ContainerFrame1..N`) and the retail-style combined bags window (`ContainerFrameCombinedBags`) are handled *(v0.1.1)*.
+- One window replaces the backpack, bags 1-4 *(v0.1.0)* and, on clients that have one, the reagent bag slot (`Enum.BagIndex.ReagentBag`, *Sac de composants*) *(v0.1.2)*. It opens and closes on every path the game uses for its own bags: the B key, the bag buttons, and automatic opening at a vendor, mailbox, bank or auction house. The game's bag windows still open and close as usual, but they are invisible and moved off screen. Our window is open exactly while one of them is open, so the two never get out of step. Both the classic per-bag windows (`ContainerFrame1..N`) and the retail-style combined bags window (`ContainerFrameCombinedBags`) are handled *(v0.1.1)*.
 - Bank bags and the keyring keep the game's own windows *(v0.1.0)*. Managing the bank is *(later)*.
 - The window can be moved by dragging any empty area, and resized from the bottom-right grip. Position and size are saved account-wide. Escape and the close button close it, together with the game's bags *(v0.1.0)*.
 - A footer shows the character's money and the bags' free/total slots *(v0.1.0)*.
@@ -34,7 +34,7 @@ When an item matches several rules, the first match wins: Quest > Trash > Ammuni
 
 ### Special bags
 
-A bag whose item family is not 0 (quiver, ammo pouch, herb bag, enchanting bag, soul bag…) gets its own category, named after the bag. It holds everything stored in that bag, followed by **its empty slots**: those slots can only take that kind of item, so they are shown with the bag rather than in *Empty slots*. Two special bags with the same name share one category *(v0.1.0)*.
+A bag whose item family is not 0 (quiver, ammo pouch, herb bag, enchanting bag, soul bag…) gets its own category, named after the bag. It holds everything stored in that bag, followed by **its empty slots**: those slots can only take that kind of item, so they are shown with the bag rather than in *Empty slots*. Two special bags with the same name share one category *(v0.1.0)*. The reagent bag is always a special bag, even when the client reports family 0 for it, because its slots only take reagents *(v0.1.2)*.
 
 ### Order inside a category
 
