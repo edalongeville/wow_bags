@@ -494,6 +494,7 @@ function ns.Status()
     list[#list + 1] = bag .. ":" .. n
   end
   ns.Print(bags .. " slots in bags " .. table.concat(list, " "))
+  ns.Print("new-item glows shown: " .. ns.UI:GlowCount())
   ns.Print("sell-all-junk button " .. (ns.JunkButton() and "found" or "not found")
     .. ", cover " .. (ns.JunkGuardShown() and "shown" or "hidden")
     .. ", locked grey item: " .. tostring(ns.LockedJunk() or "none"))

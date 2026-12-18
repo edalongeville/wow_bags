@@ -100,6 +100,8 @@ function M.load(opts)
     local orig = t[name]
     t[name] = function(...) local r = { orig(...) }; fn(...); return unpack(r) end
   end
+  M.clearedNew = 0
+  _G.C_NewItems = { ClearAll = function() M.clearedNew = M.clearedNew + 1 end }
   _G.C_Timer = { After = function(_, fn) M.timers[#M.timers + 1] = fn end }
   _G.CreateFrame = function(kind, name, parent, template)
     if template == "ContainerFrameItemButtonTemplate" and kind == "ItemButton" and opts.noItemButtonType then
@@ -107,6 +109,10 @@ function M.load(opts)
     end
     local f = newFrame(kind, name, parent)
     f._template = template
+    if template == "ContainerFrameItemButtonTemplate" then
+      f.NewItemTexture = newFrame("Texture", nil, f) -- shown, like a glowing new item
+      f.newitemglowAnim = { playing = true, Stop = function(a) a.playing = false end }
+    end
     if template == "UIPanelScrollFrameTemplate" then f.ScrollBar = newFrame("Slider", nil, f) end
     return f
   end

@@ -72,6 +72,7 @@ While the layout is frozen, every slot keeps its place and only its contents upd
 
 - `Categories.lua` and `Layout.lua` are pure Lua with no game API, and are unit-tested in `spec/`. `Core.lua` reads the bags through `C_Container` / `C_Item`, with a fallback to the older globals. `UI.lua` draws the window.
 - Item buttons are the game's own `ContainerFrameItemButtonTemplate`, one per real (bag, slot), so clicking, dragging, tooltips, selling, linking and splitting stacks behave as in the default bags. Other slot sizes come from scaling the button. If the template cannot be created, a plain item button with the same click handling is used instead.
+- The game's button glows on items the client marks "new" (retail-style clients mark every item new at login). The window does not highlight new items yet: the glow (`NewItemTexture`, `BattlepayItemTexture`) and its animations are kept hidden, and closing the window clears the new-item marks (`C_NewItems.ClearAll`), as the default bags do *(v0.3.2)*. `/fbags status` reports how many glows are still shown.
 - Every game API call goes through `ns.Try`, because Forever blocks some APIs (MyForeverJourney found the combat log blocked). A failing call only leaves a value out.
 
 ## To check in game
