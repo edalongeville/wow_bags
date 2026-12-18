@@ -465,6 +465,19 @@ function UI:Create()
   sort:SetShown(ns.CanSort())
   f.sort = sort
 
+  -- collapse all / expand all, left of the sort button
+  local fold = IconButton(f, 18, 18)
+  fold:SetPoint("RIGHT", sort:IsShown() and sort or f, sort:IsShown() and "LEFT" or "RIGHT", -6, 0)
+  fold:SetNormalTexture("Interface\\Buttons\\UI-MinusButton-Up")
+  fold:SetScript("OnClick", function() UI:ToggleAll() end)
+  fold:SetScript("OnEnter", function(btn)
+    GameTooltip:SetOwner(btn, "ANCHOR_TOP")
+    GameTooltip:SetText(UI:AnyExpanded() and L["Collapse all"] or L["Expand all"])
+    GameTooltip:Show()
+  end)
+  fold:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  f.fold = fold
+
   local box
   for _, t in ipairs({ "BagSearchBoxTemplate", "SearchBoxTemplate", "InputBoxTemplate" }) do
     local ok, b = pcall(CreateFrame, "EditBox", "ForeverBagsSearchBox", f, t)
@@ -477,7 +490,7 @@ function UI:Create()
   box:SetHeight(20)
   box:SetAutoFocus(false)
   box:SetPoint("TOPLEFT", lock, "TOPRIGHT", 6, -4)
-  box:SetPoint("RIGHT", sort:IsShown() and sort or f, sort:IsShown() and "LEFT" or "RIGHT", -6, 0)
+  box:SetPoint("RIGHT", fold, "LEFT", -8, 0)
   -- the game's search, set here whatever the template does (setting it twice is harmless)
   box:HookScript("OnTextChanged", function(eb)
     if C_Container and C_Container.SetItemSearch then
@@ -702,6 +715,32 @@ function UI:ShownCategories()
   return { { key = "search", title = L["Results"], slots = results } }, {}
 end
 
+-- +/- button: collapses every category when at least one is open, else expands them all.
+-- Not while searching (the results cannot be collapsed).
+function UI:AnyExpanded()
+  for _, cat in ipairs(self.cats or {}) do
+    if not ns.collapsed[cat.key] then return true end
+  end
+  return false
+end
+
+function UI:ToggleAll()
+  if not self.cats or self:SearchText() ~= "" then return end
+  local collapse = self:AnyExpanded()
+  for _, cat in ipairs(self.cats) do
+    ns.collapsed[cat.key] = collapse or nil
+  end
+  self:Relayout()
+end
+
+function UI:UpdateFoldButton()
+  local fold = self.frame and self.frame.fold
+  if not fold then return end
+  fold:SetNormalTexture(self:AnyExpanded() and "Interface\\Buttons\\UI-MinusButton-Up"
+    or "Interface\\Buttons\\UI-PlusButton-Up")
+  if fold.SetEnabled then fold:SetEnabled(self:SearchText() == "") end
+end
+
 function UI:Relayout()
   if not self.cats or not self.frame then return end
   local f = self.frame
@@ -752,6 +791,7 @@ function UI:Relayout()
   for _, b in pairs(buttons) do
     if not usedButtons[b] then b:Hide() end
   end
+  self:UpdateFoldButton()
   self:UpdateButtons()
 end
 
