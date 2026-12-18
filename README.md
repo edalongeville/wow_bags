@@ -11,6 +11,7 @@ The addon is still being tested.
 - Slots fill the window's width exactly, and a scroll bar appears only when needed
 - Items never move under the mouse: the grid re-sorts only once the mouse has left the window, no item is held, and no vendor, bank, trade, mail or auction window is open
 - Item locking: click the lock in the title bar, then click items to lock or unlock them. Locked items get their own category and a lock badge, and they can't be sold, traded, mailed or auctioned until unlocked
+- Three tabs: Bags, Quests (quest items), Materials (materials and the special bags' free slots); the search covers them all
 - The default bags' look (portrait, title bar, outline, background, money bar) and their search field
 - A sort button: the game's own bag cleanup (merges stacks, fills special bags)
 - Money with coin icons, like the default bags, and free slots in the footer

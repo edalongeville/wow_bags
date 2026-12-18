@@ -551,6 +551,35 @@ function UI:Create()
   bar:SetPoint("BOTTOMRIGHT", -PAD - 14, 6)
   bar:SetHeight(FOOTER_H - 10)
   f.moneyBar = bar
+
+  -- tabs under the window's bottom edge, like the game's windows: Bags, Quests, Materials
+  f.tabs = {}
+  for i, tab in ipairs(Categories.TABS) do
+    local b
+    for _, t in ipairs({ "PanelTabButtonTemplate", "CharacterFrameTabButtonTemplate" }) do
+      local created, made = pcall(CreateFrame, "Button", "ForeverBagsFrameTab" .. i, f, t)
+      if created and made then b = made break end
+    end
+    if not b then
+      b = CreateFrame("Button", "ForeverBagsFrameTab" .. i, f, "UIPanelButtonTemplate")
+      b:SetSize(100, 22)
+    end
+    b:SetID(i)
+    if i == 1 then
+      b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+    else
+      b:SetPoint("TOPLEFT", f.tabs[i - 1], "TOPRIGHT", -14, 0)
+    end
+    b:SetScript("OnClick", function()
+      if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then
+        ns.Try(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB)
+      end
+      UI:SetTab(tab)
+    end)
+    b.tab = tab
+    f.tabs[i] = b
+  end
+  f.numTabs = #f.tabs
   f.free = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   f.free:SetPoint("LEFT", 8, 0)
   f.money = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
@@ -714,8 +743,43 @@ end
 -- Places the current categories (no re-sort): after a resize, a collapse, or a Rebuild.
 -- While searching: one "Results (n)" category with only the matching items, in the usual
 -- category and item order; no other category, no empty slot. Otherwise the categories.
+function UI:Tab()
+  local tab = ns.char and ns.char.tab
+  for _, t in ipairs(Categories.TABS) do
+    if t == tab then return tab end
+  end
+  return "bags"
+end
+
+-- The tab left open is the one found when the bags reopen (per character).
+function UI:SetTab(tab)
+  ns.char.tab = tab
+  self.scroll:SetVerticalScroll(0)
+  self:Relayout()
+end
+
+local TAB_TITLES = { bags = "Bags", quests = "Quests", materials = "Materials" }
+
+function UI:UpdateTabs()
+  local f = self.frame
+  if not f.tabs then return end
+  local current = self:Tab()
+  for i, tab in ipairs(Categories.TABS) do
+    local b = f.tabs[i]
+    local n = self.cats and Categories.TabCount(self.cats, tab) or 0
+    b:SetText(string.format("%s (%d)", L[TAB_TITLES[tab]], n))
+    if PanelTemplates_TabResize then ns.Try(PanelTemplates_TabResize, b, 0) end
+    if tab == current then
+      if PanelTemplates_SelectTab then ns.Try(PanelTemplates_SelectTab, b) end
+    elseif PanelTemplates_DeselectTab then
+      ns.Try(PanelTemplates_DeselectTab, b)
+    end
+    b.selected = tab == current or nil
+  end
+end
+
 function UI:ShownCategories()
-  if self:SearchText() == "" then return self.cats, ns.collapsed end
+  if self:SearchText() == "" then return Categories.InTab(self.cats, self:Tab()), ns.collapsed end
   local results = {}
   for _, cat in ipairs(self.cats) do
     for _, rec in ipairs(cat.slots) do
@@ -729,7 +793,8 @@ end
 -- +/- button: collapses every category when at least one is open, else expands them all.
 -- Not while searching (the results cannot be collapsed).
 function UI:AnyExpanded()
-  for _, cat in ipairs(self.cats or {}) do
+  if not self.cats then return false end
+  for _, cat in ipairs(Categories.InTab(self.cats, self:Tab())) do
     if not ns.collapsed[cat.key] then return true end
   end
   return false
@@ -738,7 +803,7 @@ end
 function UI:ToggleAll()
   if not self.cats or self:SearchText() ~= "" then return end
   local collapse = self:AnyExpanded()
-  for _, cat in ipairs(self.cats) do
+  for _, cat in ipairs(Categories.InTab(self.cats, self:Tab())) do
     ns.collapsed[cat.key] = collapse or nil
   end
   self:Relayout()
@@ -803,6 +868,7 @@ function UI:Relayout()
     if not usedButtons[b] then b:Hide() end
   end
   self:UpdateFoldButton()
+  self:UpdateTabs()
   self:UpdateButtons()
 end
 

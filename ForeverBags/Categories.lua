@@ -151,6 +151,35 @@ function C.Build(bags, slots)
   return out
 end
 
+-- Tabs (fixed): quest items, materials (with the special bags' free slots), and everything else.
+-- Locked items stay in the main tab, whatever they are.
+C.TABS = { "bags", "quests", "materials" }
+local TAB_OF = { quest_usable = "quests", quest_start = "quests", quest = "quests", materials = "materials" }
+function C.TabOf(cat)
+  if cat.special then return "materials" end
+  return TAB_OF[cat.key] or "bags"
+end
+
+-- The categories of one tab, in display order.
+function C.InTab(cats, tab)
+  local out = {}
+  for _, cat in ipairs(cats) do
+    if C.TabOf(cat) == tab then out[#out + 1] = cat end
+  end
+  return out
+end
+
+-- Number of items (not empty slots) in a tab.
+function C.TabCount(cats, tab)
+  local n = 0
+  for _, cat in ipairs(C.InTab(cats, tab)) do
+    for _, rec in ipairs(cat.slots) do
+      if rec.item then n = n + 1 end
+    end
+  end
+  return n
+end
+
 -- "Title (n)": n is the number of slots of the category, or for a special bag its total number
 -- of slots, free or not.
 function C.Title(cat)
