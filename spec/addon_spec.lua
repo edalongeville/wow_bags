@@ -402,26 +402,27 @@ describe("ForeverBags", function()
     assert.equal("Usable quest items (1)", ns.Categories.Title(ns.UI.cats[2]))
   end)
 
-  it("splits the categories into the Bags, Quests and Materials tabs", function()
-    local ns = setup({ charDB = { locked = { [3] = true } } }) -- a locked quest item
+  it("splits the categories into the Bags, Materials and Quests tabs, locked items in their own tab", function()
+    local ns = setup({ charDB = { locked = { [3] = true, [2] = true } } }) -- a locked quest item and sword
     ToggleAllBags(); H.runTimers()
     local function shownKeys()
       local k = {}
       for i, c in ipairs(ns.UI:ShownCategories()) do k[i] = c.key end
       return k
     end
-    assert.same({ "locked", "gear_bound", "trash", "empty" }, shownKeys()) -- locked stays in the main tab
+    assert.same({ "locked", "trash", "empty" }, shownKeys()) -- the locked sword
     local tabs = ns.UI.frame.tabs
-    assert.equal("Bags (3)", tabs[1]:GetText())
+    assert.equal("Bags (2)", tabs[1]:GetText())
     assert.equal("Materials (1)", tabs[2]:GetText())
-    assert.equal("Quests (0)", tabs[3]:GetText())
+    assert.equal("Quests (1)", tabs[3]:GetText())
     tabs[2]:GetScript("OnClick")(tabs[2])
     assert.same({ "materials", "bag:Herb Bag" }, shownKeys())
     assert.is_true(buttonOf(1, 2):IsShown())   -- Peacebloom
     assert.is_false(buttonOf(0, 2):IsShown())  -- the sword is in another tab
     assert.equal("materials", ForeverBagsCharDB.tab) -- kept for next time
     tabs[3]:GetScript("OnClick")(tabs[3])
-    assert.same({}, shownKeys())
+    assert.same({ "locked_quests" }, shownKeys()) -- the locked quest item, in its own tab
+    assert.equal("Locked (1)", ns.Categories.Title(ns.UI:ShownCategories()[1]))
   end)
 
   it("puts the tabs above the frame's title bar art", function()

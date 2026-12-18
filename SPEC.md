@@ -19,9 +19,11 @@ Status markers: *(v0.1.0)* is implemented, *(later)* is agreed but not built yet
 
 **Tabs** *(v0.10.0)*: three fixed tabs sit in the title bar, at the left, just right of the bag portrait *(v0.10.1; they first hung under the window and looked out of place)*. They are text tabs: the open one in gold, on a faint gold background, underlined in gold; the others in grey. Each is labelled with its number of items. Order: Bags, Materials, Quests *(v0.10.3)*. The window has no centred title any more, since the tabs say what is shown:
 
-- **Bags** (*Sacs*): every category not listed below: Locked, gear, Consumables, Ammunition, Other, Trash, Empty slots. Locked items always stay here, even a locked quest item or material, so all locked items are in one place.
-- **Materials** (*Matériaux*): Materials, and the special bags' free slots (those bags only take materials).
-- **Quests** (*Quêtes*): Usable quest items, Quest starters, Quest items.
+- **Bags** (*Sacs*): every category not listed below: Locked, gear, Consumables, Ammunition, Other, Trash, Empty slots.
+- **Materials** (*Matériaux*): Locked, Materials, and the special bags' free slots (those bags only take materials).
+- **Quests** (*Quêtes*): Locked, Usable quest items, Quest starters, Quest items.
+
+A locked item goes to the tab of the category it would have if it were not locked, in that tab's own **Locked** category, shown first there *(v0.11.0; before, every locked item was in the Bags tab)*.
 
 The tab left open is the one shown when the bags reopen (per character). The search looks in every tab: while searching, the results show whatever the open tab. Dropping a held item (see [Drop anywhere](#drop-anywhere)) works from every tab and always uses the first free slot. The +/- button collapses or expands the categories of the open tab only. The tabs are fixed; choosing which category goes in which tab is not planned.
 
@@ -31,7 +33,7 @@ Each category is titled `Title (<number of slots>)` (for a special bag: its tota
 
 Display order:
 
-1. **Locked** (*Verrouillés*): every locked item (see [Locked items](#locked-items))
+1. **Locked** (*Verrouillés*): the locked items of the tab (see [Locked items](#locked-items) and the tabs above)
 2. **Usable quest items** (*Objets de quête utilisables*) *(v0.9.0)*: quest items (Quest item class, or marked as a quest item by the game) that have a "Use:" effect (`GetItemSpell` gives a spell)
 3. **Quest starters** (*Débutent une quête*) *(v0.3.0)*: items that start a quest the character has not accepted yet (`GetContainerItemQuestInfo` gives a quest ID that is not active; the "!" on the icon). Once the quest is accepted, an item that is kept moves to Quest items
 4. **Quest items** (*Objets de quête*): the Quest item class, or any item the game marks as a quest item or as one that starts a quest
@@ -67,7 +69,7 @@ Quality (best first), then item class and subclass, then item level (highest fir
 
 - A lock button, left of the search field, turns **lock mode** on and off. In lock mode the window's outline turns red, locked items get a red outline and the other items are greyed out (desaturated and darkened) so the locked ones stand out *(v0.4.1)*, and the bottom bar says, in red, "Lock mode: click items to lock or unlock them." (*Mode verrouillage : cliquez sur des objets…*) in place of the free slots; a message too long for the bar ends with "…" *(v0.10.1)*. Clicking an item locks it, and clicking a locked item unlocks it. Empty slots are not affected. Lock mode ends when the lock button is clicked again or the window closes. Items keep their place during lock mode, and the window re-sorts as soon as it ends, even with the mouse over it *(v0.6.2)* (see [Stable layout](#stable-layout)).
 - A lock applies to the **item ID**: every copy of that item is locked, in any slot. Locks are saved **per character** (`ForeverBagsCharDB.locked`).
-- Locked items go to the **Locked** category, shown first, whatever bag they are in. Every locked item shows a small lock badge in its top-right corner.
+- Locked items go to a **Locked** category, shown first in the tab of their own category (a locked material in the Materials tab, a locked quest item in the Quests tab, anything else in the Bags tab), whatever bag they are in *(v0.11.0)*. Every locked item shows a small lock badge in its top-right corner.
 - **Protection:** while a vendor, trade, mail or auction window is open, a click on a locked item in our window is caught and does nothing except show "<item> is locked: unlock it to sell or trade it." in the error area. Picking up a locked item by any other path while such a window is open is undone at once (post-hook on `PickupContainerItem`), and a locked item already on the cursor when such a window opens is put back. Outside those windows, locked items can be used, equipped and moved as usual.
 - **The game's "sell all junk" button** *(v0.2.1)*: the vendor window's button (`MerchantSellAllJunkButton`) sells every grey item from the server, locked or not. While the bags hold a locked grey item, a cover of ours sits over that button: darkened, with a lock badge, a tooltip, and a click that only shows "You carry a locked grey item (<item>): selling all junk would sell it too. Unlock it, or sell the other grey items one by one." The cover follows locks, bag changes and vendor page changes (`MerchantFrame_Update`). The game's button itself is never disabled or changed, to avoid tainting it. `/fbags status` says whether the button was found and the cover is shown.
 - **Limits:** the protection covers this window, picked-up items and the game's sell-all-junk button. Another addon's automatic selling (it calls `UseContainerItem` or `C_MerchantFrame.SellAllJunkItems` directly) cannot be stopped. Deleting an item is not blocked.

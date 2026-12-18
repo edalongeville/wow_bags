@@ -16,12 +16,14 @@ C.CLASS = CLASS
 -- Item categories, in display order. Then the trash, the special bags (free slots only) and the
 -- empty slots of the normal bags, always last.
 C.ORDER = {
-  "locked", "quest_usable", "quest_start", "quest",
+  "locked", "locked_materials", "locked_quests", "quest_usable", "quest_start", "quest",
   "gear_bound", "gear_tradable", "consumables", "materials", "ammo", "other",
 }
 
 C.TITLES = {
   locked = L["Locked"],
+  locked_materials = L["Locked"],
+  locked_quests = L["Locked"],
   quest_usable = L["Usable quest items"],
   quest_start = L["Quest starters"],
   quest = L["Quest items"],
@@ -39,9 +41,14 @@ C.TITLES = {
 -- locked > usable quest item (has a "Use:" effect) > quest starter (starts a quest not taken yet)
 -- > quest > trash (grey, gear included) > ammo
 -- > gear > materials > consumables > other.
-function C.Classify(item)
+-- ignoreLock: the category the item would have if it were not locked.
+function C.Classify(item, ignoreLock)
   local class = item.classID
-  if item.locked then return "locked" end
+  if item.locked and not ignoreLock then
+    -- locked items are grouped first in the tab their own category belongs to
+    local tab = C.TabOf({ key = C.Classify(item, true) })
+    return tab == "bags" and "locked" or ("locked_" .. tab)
+  end
   if item.usable and (item.isQuest or class == CLASS.Questitem) then return "quest_usable" end
   if item.startsQuest then return "quest_start" end
   if item.isQuest or class == CLASS.Questitem then return "quest" end
@@ -152,9 +159,12 @@ function C.Build(bags, slots)
 end
 
 -- Tabs (fixed): quest items, materials (with the special bags' free slots), and everything else.
--- Locked items stay in the main tab, whatever they are.
+-- Locked items go to the tab of their own category, in a Locked category shown first there.
 C.TABS = { "bags", "materials", "quests" }
-local TAB_OF = { quest_usable = "quests", quest_start = "quests", quest = "quests", materials = "materials" }
+local TAB_OF = {
+  quest_usable = "quests", quest_start = "quests", quest = "quests", locked_quests = "quests",
+  materials = "materials", locked_materials = "materials",
+}
 function C.TabOf(cat)
   if cat.special then return "materials" end
   return TAB_OF[cat.key] or "bags"
