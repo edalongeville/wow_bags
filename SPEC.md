@@ -67,7 +67,7 @@ Quality (best first), then item class and subclass, then item level (highest fir
 
 *(v0.2.0)*
 
-- A lock button, left of the search field, turns **lock mode** on and off. In lock mode the window's outline turns red, locked items get a red outline and the other items are greyed out (desaturated and darkened) so the locked ones stand out *(v0.4.1)*, and the bottom bar says, in red, "Lock mode: click items to lock or unlock them." (*Mode verrouillage : cliquez sur des objets…*) in place of the free slots; a message too long for the bar ends with "…" *(v0.10.1)*. Clicking an item locks it, and clicking a locked item unlocks it. Empty slots are not affected. Lock mode ends when the lock button is clicked again or the window closes. Items keep their place during lock mode, and the window re-sorts as soon as it ends, even with the mouse over it *(v0.6.2)* (see [Stable layout](#stable-layout)).
+- A lock button, left of the search field, turns **lock mode** on and off. In lock mode the window's outline turns red (and back to its own colour afterwards *(v0.11.1)*), locked items get a red outline and the other items are greyed out (desaturated and darkened) so the locked ones stand out *(v0.4.1)*, and the bottom bar says, in red, "Lock mode: click items to lock or unlock them." (*Mode verrouillage : cliquez sur des objets…*) in place of the free slots; a message too long for the bar ends with "…" *(v0.10.1)*. Clicking an item locks it, and clicking a locked item unlocks it. Empty slots are not affected. Lock mode ends when the lock button is clicked again or the window closes. Items keep their place during lock mode, and the window re-sorts as soon as it ends, even with the mouse over it *(v0.6.2)* (see [Stable layout](#stable-layout)).
 - A lock applies to the **item ID**: every copy of that item is locked, in any slot. Locks are saved **per character** (`ForeverBagsCharDB.locked`).
 - Locked items go to a **Locked** category, shown first in the tab of their own category (a locked material in the Materials tab, a locked quest item in the Quests tab, anything else in the Bags tab), whatever bag they are in *(v0.11.0)*. Every locked item shows a small lock badge in its top-right corner.
 - **Protection:** while a vendor, trade, mail or auction window is open, a click on a locked item in our window is caught and does nothing except show "<item> is locked: unlock it to sell or trade it." in the error area. Picking up a locked item by any other path while such a window is open is undone at once (post-hook on `PickupContainerItem`), and a locked item already on the cursor when such a window opens is put back. Outside those windows, locked items can be used, equipped and moved as usual.
@@ -89,7 +89,7 @@ Quality (best first), then item class and subclass, then item level (highest fir
 Re-sorting the grid while the player is clicking would move items under the cursor. For example, right-clicking trash at a vendor would sell a different item on each click. So the layout is **frozen** *(v0.1.0)* while any of these is true:
 
 - the mouse is over the window (not right after a click on the sort button, see [Sort button](#sort-button), and not for 1 second after an item leaves the cursor, a split stack or a moved item dropped in the bags: the player moved it on purpose, so it joins its category at once *(v0.6.2)*)
-- an item is held on the cursor
+- an item is held on the cursor (an item only: a spell or anything else on the cursor does not freeze it *(v0.11.1)*)
 - lock mode is on
 
 A vendor, bank, trade, mail or auction window no longer freezes the layout *(v0.9.1, owner decision: it made the window feel stuck)*. The mouse rule is enough: right-click selling happens with the mouse over the window, so nothing moves under the cursor, and the window re-sorts once the mouse leaves it.
@@ -102,7 +102,17 @@ While the layout is frozen, every slot keeps its place and only its contents upd
 
 ## Implementation notes
 
-- `Categories.lua`, `Layout.lua` and `Money.lua` are pure Lua with no game API, and are unit-tested in `spec/`. `Core.lua` reads the bags through `C_Container` / `C_Item`, with a fallback to the older globals. `UI.lua` draws the window.
+- Files, in load order *(v0.11.1)*:
+  - `Locales.lua`: in-game strings.
+  - `Util.lua`: shared helpers (`ns.Try`, API lookup, error message, tooltip) and the window's sizes, colours and textures.
+  - `Money.lua`, `Categories.lua`, `Layout.lua`: pure Lua, no game API, unit-tested.
+  - `Bags.lua`: reading the bags through `C_Container` / `C_Item` (older globals as fallback), free slots, drop anywhere.
+  - `Locks.lua`: locked items and their protection, including the sell-all-junk cover.
+  - `GameBags.lua`: hiding the game's bag windows and following them.
+  - `Buttons.lua`: item buttons.
+  - `Window.lua`: the frame and its widgets.
+  - `View.lua`: what the window shows and when: tabs, search, layout, lock mode, the stable-layout rules.
+  - `Core.lua`: saved settings, events, `/fbags`.
 - Item buttons are the game's own `ContainerFrameItemButtonTemplate`, one per real (bag, slot), so clicking, dragging, tooltips, selling, linking and splitting stacks behave as in the default bags. Other slot sizes come from scaling the button. If the template cannot be created, a plain item button with the same click handling is used instead.
 - The game's button glows on items the client marks "new" (retail-style clients mark every item new at login). The window does not highlight new items yet: the glow (`NewItemTexture`, `BattlepayItemTexture`) and its animations are kept hidden, and closing the window clears the new-item marks (`C_NewItems.ClearAll`), as the default bags do *(v0.3.2)*. `/fbags status` reports how many glows are still shown.
 - Every game API call goes through `ns.Try`, because Forever blocks some APIs (MyForeverJourney found the combat log blocked). A failing call only leaves a value out.
