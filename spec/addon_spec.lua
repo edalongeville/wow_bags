@@ -7,6 +7,7 @@ local ITEMS = {
   [3] = { classID = 12, quality = 1, name = "Quest thing" },
   [4] = { classID = 7, quality = 1, name = "Peacebloom" },
   [5] = { classID = 15, quality = 1, name = "Not cached", uncached = true },
+  [7] = { classID = 12, quality = 1, name = "Usable quest thing", spell = "Use it" },
 }
 
 local function setup(opts)
@@ -389,6 +390,14 @@ describe("ForeverBags", function()
     ns.UI.frame:GetScript("OnMouseUp")(ns.UI.frame)
     assert.equal(4, H.cursor)
     assert.matches("No free slot", H.errors[1], 1, true)
+  end)
+
+  it("puts usable quest items right after the locked items", function()
+    local ns = setup({ charDB = { locked = { [2] = true } } })
+    H.bags[0].items[3] = H.info(7)
+    ToggleAllBags(); H.runTimers()
+    assert.same({ "locked", "quest_usable", "quest", "materials", "trash", "bag:Herb Bag" }, keys(ns))
+    assert.equal("Usable quest items (1)", ns.Categories.Title(ns.UI.cats[2]))
   end)
 
   it("shows money with coin icons", function()

@@ -198,6 +198,11 @@ function M.load(opts)
       local d = db[id]
       if d then return id, "", "", "", 0, d.classID, d.subclassID or 0 end
     end,
+    GetItemSpell = function(ref)
+      local id = type(ref) == "number" and ref or tonumber(tostring(ref):match("item:(%d+)"))
+      local d = db[id]
+      if d and d.spell then return d.spell, 1 end
+    end,
     GetItemInfo = function(ref)
       local id = type(ref) == "number" and ref or tonumber(tostring(ref):match("item:(%d+)"))
       local d = db[id]

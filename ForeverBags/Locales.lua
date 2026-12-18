@@ -15,6 +15,7 @@ local base = {
   ["Sort bags"] = "Sort bags",
   ["SORT_HELP"] = "The game's bag cleanup, like the default bags' button: merges stacks and puts items in their special bags.",
   ["Quest starters"] = "Quest starters",
+  ["Usable quest items"] = "Usable quest items",
   ["Sell all junk is blocked"] = "Sell all junk is blocked",
   ["SELL_JUNK_BLOCKED"] = "You carry a locked grey item (%s): selling all junk would sell it too. "
     .. "Unlock it, or sell the other grey items one by one.",
@@ -55,6 +56,7 @@ local frFR = {
   ["Sort bags"] = "Trier les sacs",
   ["SORT_HELP"] = "Le rangement du jeu, comme le bouton des sacs par défaut : regroupe les piles et range les objets dans leurs sacs spéciaux.",
   ["Quest starters"] = "Débutent une quête",
+  ["Usable quest items"] = "Objets de quête utilisables",
   ["Sell all junk is blocked"] = "Vente de la camelote bloquée",
   ["SELL_JUNK_BLOCKED"] = "Vous portez un objet gris verrouillé (%s) : tout vendre le vendrait aussi. "
     .. "Déverrouillez-le, ou vendez les autres objets gris un par un.",

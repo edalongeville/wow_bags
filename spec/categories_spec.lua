@@ -16,6 +16,14 @@ describe("Categories.Classify", function()
     assert.equal("locked", C.Classify({ classID = CL.Questitem, startsQuest = true, locked = true }))
   end)
 
+  it("puts usable quest items in their own category, after locked items only", function()
+    assert.equal("quest_usable", C.Classify({ classID = CL.Questitem, usable = true, quality = 1 }))
+    assert.equal("quest_usable", C.Classify({ classID = CL.Miscellaneous, isQuest = true, usable = true, startsQuest = true }))
+    assert.equal("consumables", C.Classify({ classID = CL.Consumable, usable = true, quality = 1 })) -- not a quest item
+    assert.equal("quest", C.Classify({ classID = CL.Questitem, usable = false, quality = 1 }))
+    assert.equal("locked", C.Classify({ classID = CL.Questitem, usable = true, locked = true }))
+  end)
+
   it("puts quest items first, even grey ones", function()
     assert.equal("quest", C.Classify({ classID = CL.Questitem, quality = 1 }))
     assert.equal("quest", C.Classify({ classID = CL.Miscellaneous, isQuest = true, quality = 0 }))
