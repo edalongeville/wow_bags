@@ -70,6 +70,10 @@ end
 function UI:Rebuild()
   local bags, slots, pending = ns.Collect()
   self.bags, self.pendingInfo, self.pendingRebuild = bags, pending, false
+  self.hasKeyring = false
+  for _, bag in ipairs(bags) do
+    if bag.keyring then self.hasKeyring = true end
+  end
   self.cats = Categories.Build(bags, slots)
   self:Relayout()
 end
@@ -137,12 +141,12 @@ end
 ------------------------------------------------------------------------------------------------
 -- Tabs. The tab left open is the one found when the bags reopen (per character).
 
-local TAB_TITLES = { bags = "Bags", quests = "Quests", materials = "Materials" }
+local TAB_TITLES = { bags = "Bags", quests = "Quests", materials = "Materials", keyring = "Keyring" }
 
 function UI:Tab()
   local tab = ns.char and ns.char.tab
   for _, t in ipairs(Categories.TABS) do
-    if t == tab then return tab end
+    if t == tab and (t ~= "keyring" or self.hasKeyring) then return tab end
   end
   return "bags"
 end
@@ -160,8 +164,18 @@ function UI:UpdateTabs()
   for i, tab in ipairs(Categories.TABS) do
     local b = f.tabs[i]
     local n = self.cats and Categories.TabCount(self.cats, tab) or 0
-    b:SetText(string.format("%s (%d)", L[TAB_TITLES[tab]], n))
-    b:SetWidth(math.max(b:GetTextWidth() or 0, 50) + 16)
+    local title = string.format("%s (%d)", L[TAB_TITLES[tab]], n)
+    if b.keyIcon then
+      -- the keyring tab is just the key icon (the count and name are in its tooltip), and only
+      -- exists when the client has a keyring
+      b.tooltipTitle = title
+      b:SetWidth(30)
+      b:SetShown(self.hasKeyring and true or false)
+      b.keyIcon:SetAlpha(tab == current and 1 or 0.55)
+    else
+      b:SetText(title)
+      b:SetWidth(math.max(b:GetTextWidth() or 0, 50) + 16)
+    end
     local selected = tab == current
     b.selected = selected or nil
     b.bg:SetShown(selected)
@@ -329,8 +343,10 @@ function UI:UpdateFooter()
   else
     local free, total = 0, 0
     for _, bag in ipairs(self.bags or {}) do
-      total = total + bag.size
-      free = free + ns.NumFreeSlots(bag.bag)
+      if not bag.keyring then -- the keyring is not counted: nothing else goes in it
+        total = total + bag.size
+        free = free + ns.NumFreeSlots(bag.bag)
+      end
     end
     f.free:SetText(L["Free: %d/%d"]:format(free, total))
   end

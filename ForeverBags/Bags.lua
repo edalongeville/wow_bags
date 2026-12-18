@@ -24,8 +24,22 @@ do
   end
 end
 
+-- The keyring (bag -2) is not one of ns.BAGS: the game's sorting, the free-slot count and "drop
+-- anywhere" never use it. It has its own tab, shown when the client has a keyring.
+ns.KEYRING = (type(Enum) == "table" and type(Enum.BagIndex) == "table" and Enum.BagIndex.Keyring)
+  or _G.KEYRING_CONTAINER or -2
+
 function ns.NumSlots(bag)
   return Try(Container("GetContainerNumSlots"), bag) or 0
+end
+
+-- Number of keyring slots, 0 when the client has none or does not show it.
+function ns.KeyringSize()
+  local show = C_ActionBar and C_ActionBar.ShouldShowKeyring
+  if show and not Try(show) then return 0 end
+  local size = ns.NumSlots(ns.KEYRING)
+  if size == 0 and _G.GetKeyRingSize then size = Try(_G.GetKeyRingSize) or 0 end
+  return size
 end
 
 function ns.NumFreeSlots(bag)
@@ -105,23 +119,28 @@ end
 -- was not in the client's cache yet.
 function ns.Collect()
   local bags, slots, pending = {}, {}, false
-  for _, bag in ipairs(ns.BAGS) do
-    local size = ns.NumSlots(bag)
-    if size > 0 then
-      local name = bag > 0 and Try(Container("GetBagName"), bag) or nil
-      bags[#bags + 1] = { bag = bag, size = size, family = ns.BagFamily(bag), name = name }
-      for slot = 1, size do
-        local info = ns.ContainerItemInfo(bag, slot)
-        local item
-        if info and (info.itemID or info.hyperlink) then
-          local missing
-          item, missing = BuildItem(bag, slot, info)
-          pending = pending or missing
-        end
-        slots[#slots + 1] = { bag = bag, slot = slot, item = item }
+  local function read(bag, size, keyring)
+    local name = bag > 0 and Try(Container("GetBagName"), bag) or nil
+    bags[#bags + 1] = {
+      bag = bag, size = size, family = keyring and 0 or ns.BagFamily(bag), name = name, keyring = keyring,
+    }
+    for slot = 1, size do
+      local info = ns.ContainerItemInfo(bag, slot)
+      local item
+      if info and (info.itemID or info.hyperlink) then
+        local missing
+        item, missing = BuildItem(bag, slot, info)
+        pending = pending or missing
       end
+      slots[#slots + 1] = { bag = bag, slot = slot, item = item }
     end
   end
+  for _, bag in ipairs(ns.BAGS) do
+    local size = ns.NumSlots(bag)
+    if size > 0 then read(bag, size) end
+  end
+  local keys = ns.KeyringSize()
+  if keys > 0 then read(ns.KEYRING, keys, true) end
   return bags, slots, pending
 end
 

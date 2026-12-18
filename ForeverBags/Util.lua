@@ -66,6 +66,7 @@ ns.TEX = {
   HIGHLIGHT = "Interface\\Buttons\\ButtonHilight-Square",
   PLUS = "Interface\\Buttons\\UI-PlusButton-Up",
   MINUS = "Interface\\Buttons\\UI-MinusButton-Up",
+  KEYRING = "Interface\\ICONS\\ui-hud-actionbar-keyring", -- the game's keyring icon
   PLUS_DOWN = "Interface\\Buttons\\UI-PlusButton-Down",
   MINUS_DOWN = "Interface\\Buttons\\UI-MinusButton-Down",
   BACKPACK = "Interface\\Buttons\\Button-Backpack-Up",
