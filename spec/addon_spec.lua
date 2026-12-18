@@ -424,6 +424,16 @@ describe("ForeverBags", function()
     assert.same({}, shownKeys())
   end)
 
+  it("puts the tabs above the frame's title bar art", function()
+    local ns = setup()
+    -- the template's border and title bar sit in child frames above the window
+    local f = ns.UI.frame
+    f.NineSlice = H.newFrame("Frame", nil, f); f.NineSlice:SetFrameLevel(500)
+    f.TitleContainer = H.newFrame("Frame", nil, f); f.TitleContainer:SetFrameLevel(502)
+    ns.UI:RaiseTabs()
+    for _, b in ipairs(f.tabs) do assert.is_true(b:GetFrameLevel() > 502) end
+  end)
+
   it("searches in every tab, whatever the open one", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()
