@@ -494,6 +494,18 @@ describe("ForeverBags", function()
     assert.is_true(n > 0)
   end)
 
+  it("zooms by one column with the magnifier buttons, and saves the size", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    local f = ns.UI.frame
+    local cols = ns.Layout.Grid(ns.UI.gridWidth, ForeverBagsDB.settings.slotSize, 2)
+    f.zoomIn:GetScript("OnClick")(f.zoomIn)
+    assert.equal(cols - 1, (ns.Layout.Grid(ns.UI.gridWidth, ForeverBagsDB.settings.slotSize, 2)))
+    f.zoomOut:GetScript("OnClick")(f.zoomOut)
+    f.zoomOut:GetScript("OnClick")(f.zoomOut)
+    assert.equal(cols + 1, (ns.Layout.Grid(ns.UI.gridWidth, ForeverBagsDB.settings.slotSize, 2)))
+  end)
+
   it("shows money with coin icons", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()

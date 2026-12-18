@@ -50,6 +50,20 @@ function Layout.Compute(cats, collapsed, width, preferred)
   return { cols = cols, size = size, width = width, height = y, blocks = blocks }
 end
 
+-- The zoom buttons: one column less (delta = 1, bigger slots) or more (delta = -1, smaller slots)
+-- than the grid has at this width, with the slots stretched to fill it exactly. Returns the new
+-- preferred size (a hair under the exact slot size, so Grid gives that number of columns), or nil
+-- when the slots would leave [minSize, maxSize] or no column can be removed.
+function Layout.StepSize(width, preferred, delta, minSize, maxSize, spacing)
+  spacing = spacing or Layout.SPACING
+  local cols = Layout.Grid(width, preferred, spacing)
+  local newCols = cols - delta
+  if newCols < 1 then return nil end
+  local size = (width + spacing) / newCols - spacing
+  if size < minSize or size > maxSize then return nil end
+  return size - 0.01
+end
+
 -- Compute at the full width; when that is taller than the visible height, compute again with
 -- the scroll bar's width taken out, and say a scroll bar is needed (scroll = true).
 function Layout.Fit(cats, collapsed, width, viewHeight, preferred, scrollbarWidth)
