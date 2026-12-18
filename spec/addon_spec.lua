@@ -1,0 +1,132 @@
+-- Loads the whole addon against the stubbed API (spec/helpers.lua) and drives it.
+local H = require("spec.helpers")
+
+local ITEMS = {
+  [1] = { classID = 4, quality = 0, sellPrice = 12, name = "Torn shirt" },
+  [2] = { classID = 2, quality = 2, name = "Sword" },
+  [3] = { classID = 12, quality = 1, name = "Quest thing" },
+  [4] = { classID = 7, quality = 1, name = "Peacebloom" },
+  [5] = { classID = 15, quality = 1, name = "Not cached", uncached = true },
+}
+
+local function setup(opts)
+  opts = opts or {}
+  local ns = H.load({
+    items = ITEMS,
+    noItemButtonType = opts.noItemButtonType,
+    bags = {
+      [0] = { size = 4, items = { [1] = H.info(1), [2] = H.info(2, { isBound = true }), [4] = H.info(3) } },
+      [1] = { size = 3, family = 32, name = "Herb Bag", items = { [2] = H.info(4) } },
+    },
+  })
+  H.fire("ADDON_LOADED", "ForeverBags")
+  H.fire("PLAYER_LOGIN")
+  H.runTimers()
+  return ns
+end
+
+local function keys(ns)
+  local k = {}
+  for i, c in ipairs(ns.UI.cats) do k[i] = c.key end
+  return k
+end
+
+describe("ForeverBags", function()
+  it("loads, creates its saved variables and stays closed", function()
+    local ns = setup()
+    assert.is_table(ForeverBagsDB.settings)
+    assert.equal(37, ForeverBagsDB.settings.slotSize)
+    assert.is_table(ForeverBagsCharDB.collapsed)
+    assert.is_false(ns.UI.frame:IsShown())
+  end)
+
+  it("opens with the game's bags, hides theirs, and builds the categories", function()
+    local ns = setup()
+    ToggleAllBags()
+    H.runTimers()
+    assert.is_true(ns.UI.frame:IsShown())
+    assert.equal(0, ContainerFrame1._alpha)
+    assert.same({ "quest", "gear_bound", "bag:Herb Bag", "trash", "empty" }, keys(ns))
+    assert.equal(12, ns.UI.cats[4].value)
+    -- every slot of every bag has a shown button
+    local shown = 0
+    for _, f in ipairs(H.frames) do
+      if f._template == "ContainerFrameItemButtonTemplate" and f._shown then shown = shown + 1 end
+    end
+    assert.equal(7, shown)
+    assert.matches("Free: 3/7", ns.UI.frame.free:GetText(), 1, true)
+  end)
+
+  it("closes with the game's bags, and closes them when closed itself", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    ToggleAllBags(); H.runTimers()
+    assert.is_false(ns.UI.frame:IsShown())
+    ToggleAllBags(); H.runTimers()
+    ns.UI.frame:Hide() -- Escape
+    assert.is_false(ContainerFrame1:IsShown())
+  end)
+
+  it("does not re-sort while frozen, then does once unfrozen", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    ns.UI.frame._mouseOver = true
+    H.bags[0].items[1] = nil -- the trash item is sold
+    H.fire("BAG_UPDATE", 0)
+    H.runTimers()
+    assert.equal("trash", ns.UI.cats[4].key) -- layout kept
+    assert.is_true(ns.UI.pendingRebuild)
+    ns.UI.frame._mouseOver = false
+    ns.UI.frame:GetScript("OnUpdate")(ns.UI.frame, 0.5)
+    assert.same({ "quest", "gear_bound", "bag:Herb Bag", "empty" }, keys(ns))
+  end)
+
+  it("stays frozen while a vendor window is open", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    _G.MerchantFrame = H.newFrame("Frame", "MerchantFrame")
+    assert.is_true(ns.UI:Frozen())
+    MerchantFrame:Hide()
+    assert.is_false(ns.UI:Frozen())
+  end)
+
+  it("keeps the collapsed state per character", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    ns.collapsed.trash = true
+    ns.UI:Relayout()
+    assert.is_true(ForeverBagsCharDB.collapsed.trash)
+    assert.is_nil(ForeverBagsDB.collapsed)
+  end)
+
+  it("rebuilds when uncached item info arrives", function()
+    local ns = setup()
+    H.bags[0].items[3] = H.info(5)
+    ToggleAllBags(); H.runTimers()
+    assert.is_true(ns.UI.pendingInfo)
+    ITEMS[5].uncached = false
+    H.fire("GET_ITEM_INFO_RECEIVED", 5)
+    H.runTimers()
+    assert.is_false(ns.UI.pendingInfo)
+    ITEMS[5].uncached = true
+  end)
+
+  it("falls back to a Button frame when the ItemButton type is unknown", function()
+    local ns = setup({ noItemButtonType = true })
+    ToggleAllBags(); H.runTimers()
+    assert.is_true(ns.UI.frame:IsShown())
+  end)
+
+  it("handles the slash command", function()
+    local ns = setup()
+    SlashCmdList.FOREVERBAGS("size 99")
+    assert.equal(37, ForeverBagsDB.settings.slotSize)
+    SlashCmdList.FOREVERBAGS("size 30")
+    assert.equal(30, ForeverBagsDB.settings.slotSize)
+    SlashCmdList.FOREVERBAGS("")
+    H.runTimers()
+    assert.is_true(ns.UI.frame:IsShown())
+    SlashCmdList.FOREVERBAGS("reset")
+    assert.is_false(ForeverBagsDB.settings.point)
+  end)
+end)

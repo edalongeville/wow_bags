@@ -1,0 +1,394 @@
+-- The bag window: categories with a title and a +/- toggle, a separator between them, the item
+-- slots in a grid that fills the width, a scroll bar when needed, and a footer with the money
+-- and the free slots.
+local _, ns = ...
+local L = ns.L
+local Categories, Layout = ns.Categories, ns.Layout
+
+local UI = {}
+ns.UI = UI
+
+local PAD = 8            -- inner margin
+local TITLE_H = 26       -- title bar
+local FOOTER_H = 24      -- money and free slots
+local SCROLLBAR_W = 22   -- room taken by the scroll bar, when there is one
+local BASE = 37          -- an item button's natural size; other sizes are made by scaling
+local MIN_W, MIN_H = 200, 160
+local EMPTY_TEXTURE = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
+local QUEST_BANG = "Interface\\ContainerFrame\\UI-Icon-QuestBang"
+local QUEST_BORDER = "Interface\\ContainerFrame\\UI-Icon-QuestBorder"
+
+-- Windows during which the layout never moves (selling, trading, banking…): it is re-sorted
+-- once they close.
+local FREEZE_FRAMES = { "MerchantFrame", "BankFrame", "TradeFrame", "MailFrame", "AuctionFrame" }
+
+local buttons, holders, headers = {}, {}, {}
+local buttonCount = 0
+
+------------------------------------------------------------------------------------------------
+-- Item buttons. One per real bag slot (bag, slot), made from the game's own bag item button so
+-- clicking, dragging, tooltips, selling and linking behave as in the default bags. The game's
+-- button finds its bag from its parent's ID: each bag has a holder frame with that ID.
+
+local function Holder(bag)
+  local h = holders[bag]
+  if not h then
+    h = CreateFrame("Frame", "ForeverBagsBag" .. bag, UI.child)
+    h:SetID(bag)
+    h:SetSize(1, 1)
+    h:SetPoint("TOPLEFT")
+    holders[bag] = h
+  end
+  return h
+end
+
+-- Used only when the game's bag button template cannot be created.
+local function FallbackScripts(b)
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b:RegisterForDrag("LeftButton")
+  local function bagSlot(self) return self:GetParent():GetID(), self:GetID() end
+  b:SetScript("OnClick", function(self, button)
+    local bag, slot = bagSlot(self)
+    local info = ns.ContainerItemInfo(bag, slot)
+    if info and IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then
+      HandleModifiedItemClick(info.hyperlink)
+    elseif button == "RightButton" then
+      ns.Try(ns.Container("UseContainerItem"), bag, slot)
+    else
+      ns.Try(ns.Container("PickupContainerItem"), bag, slot)
+    end
+  end)
+  b:SetScript("OnDragStart", function(self) ns.Try(ns.Container("PickupContainerItem"), bagSlot(self)) end)
+  b:SetScript("OnReceiveDrag", function(self) ns.Try(ns.Container("PickupContainerItem"), bagSlot(self)) end)
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetBagItem(bagSlot(self))
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+local function NewButton(bag, slot)
+  buttonCount = buttonCount + 1
+  local name = "ForeverBagsItem" .. buttonCount
+  local parent = Holder(bag)
+  local ok, b = pcall(CreateFrame, "ItemButton", name, parent, "ContainerFrameItemButtonTemplate")
+  if not ok or not b then
+    ok, b = pcall(CreateFrame, "Button", name, parent, "ContainerFrameItemButtonTemplate")
+  end
+  if not ok or not b then
+    ns.Debug("bag button template unavailable, using the fallback button")
+    b = CreateFrame("Button", name, parent, "ItemButtonTemplate")
+    FallbackScripts(b)
+  end
+  b:SetID(slot)
+  b.bagID = bag
+  b:SetSize(BASE, BASE)
+  return b
+end
+
+local function Button(bag, slot)
+  local key = bag * 1000 + slot
+  local b = buttons[key]
+  if not b then
+    b = NewButton(bag, slot)
+    buttons[key] = b
+  end
+  return b
+end
+
+-- A child region of the game's button (a key in recent clients, a named global in older ones).
+local function Part(b, field, suffix)
+  local part = b[field]
+  if type(part) ~= "table" then part = _G[b:GetName() .. suffix] end
+  return type(part) == "table" and part or nil
+end
+
+local function UpdateButton(b)
+  local bag, slot = b.bagID, b:GetID()
+  local info = ns.ContainerItemInfo(bag, slot)
+  b.hasItem = info and 1 or nil
+  b.readable = info and info.isReadable
+  ns.Try(SetItemButtonTexture, b, info and info.iconFileID or EMPTY_TEXTURE)
+  ns.Try(SetItemButtonCount, b, info and info.stackCount or 0)
+  ns.Try(SetItemButtonDesaturated, b, info and info.isLocked)
+  if SetItemButtonQuality then
+    ns.Try(SetItemButtonQuality, b, info and info.quality, info and info.hyperlink)
+  end
+
+  local quest = Part(b, "IconQuestTexture", "IconQuestTexture")
+  if quest then
+    local isQuest, questID, active
+    if info then isQuest, questID, active = ns.QuestInfo(bag, slot) end
+    if questID and not active then
+      quest:SetTexture(TEXTURE_ITEM_QUEST_BANG or QUEST_BANG)
+      quest:Show()
+    elseif isQuest or questID then
+      quest:SetTexture(TEXTURE_ITEM_QUEST_BORDER or QUEST_BORDER)
+      quest:Show()
+    else
+      quest:Hide()
+    end
+  end
+
+  local cd = Part(b, "Cooldown", "Cooldown")
+  if cd then
+    if info and CooldownFrame_Set then
+      local start, duration, enable = ns.Try(ns.Container("GetContainerItemCooldown"), bag, slot)
+      CooldownFrame_Set(cd, start or 0, duration or 0, enable)
+    else
+      cd:Hide()
+    end
+  end
+end
+
+------------------------------------------------------------------------------------------------
+-- Category headers
+
+local function NewHeader()
+  local h = CreateFrame("Button", nil, UI.child)
+  h:SetHeight(Layout.HEADER_H)
+  h.toggle = h:CreateTexture(nil, "ARTWORK")
+  h.toggle:SetSize(14, 14)
+  h.toggle:SetPoint("LEFT", 0, 0)
+  h.text = h:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  h.text:SetPoint("LEFT", h.toggle, "RIGHT", 4, 0)
+  h.text:SetJustifyH("LEFT")
+  h.value = h:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  h.value:SetPoint("RIGHT", 0, 0)
+  h.sep = UI.child:CreateTexture(nil, "ARTWORK")
+  h.sep:SetHeight(1)
+  h.sep:SetColorTexture(1, 1, 1, 0.2)
+  h:SetScript("OnClick", function(self)
+    ns.collapsed[self.key] = (not ns.collapsed[self.key]) or nil
+    UI:Relayout()
+  end)
+  return h
+end
+
+local function Money(copper)
+  if GetCoinTextureString then return GetCoinTextureString(copper) end
+  return string.format("%dg %ds %dc", math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100)
+end
+
+------------------------------------------------------------------------------------------------
+-- Window
+
+function UI:Create()
+  local f = CreateFrame("Frame", "ForeverBagsFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  self.frame = f
+  f:SetFrameStrata("MEDIUM")
+  f:SetToplevel(true)
+  f:SetClampedToScreen(true)
+  f:SetMovable(true)
+  f:SetResizable(true)
+  f:EnableMouse(true)
+  if f.SetResizeBounds then f:SetResizeBounds(MIN_W, MIN_H) elseif f.SetMinResize then f:SetMinResize(MIN_W, MIN_H) end
+  if f.SetBackdrop then
+    f:SetBackdrop({
+      bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+      tile = true, tileSize = 16, edgeSize = 16,
+      insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+    f:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
+    f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+  end
+
+  f.title = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  f.title:SetPoint("TOPLEFT", PAD + 2, -8)
+  f.title:SetText(L["Bags"])
+
+  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", 2, 2)
+
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", function(frame)
+    frame:StopMovingOrSizing()
+    UI:SaveGeometry()
+  end)
+
+  local scroll = CreateFrame("ScrollFrame", "ForeverBagsScroll", f, "UIPanelScrollFrameTemplate")
+  scroll.scrollBarHideable = 1
+  scroll:SetPoint("TOPLEFT", PAD, -TITLE_H)
+  scroll:SetPoint("BOTTOMRIGHT", -PAD, FOOTER_H)
+  self.scroll = scroll
+  self.scrollBar = scroll.ScrollBar or _G.ForeverBagsScrollScrollBar
+
+  local child = CreateFrame("Frame", nil, scroll)
+  child:SetSize(1, 1)
+  scroll:SetScrollChild(child)
+  self.child = child
+
+  f.free = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  f.free:SetPoint("BOTTOMLEFT", PAD + 2, 8)
+  f.money = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  f.money:SetPoint("BOTTOMRIGHT", -PAD - 14, 8)
+
+  local grip = CreateFrame("Button", nil, f)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", -2, 2)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
+  grip:SetScript("OnMouseUp", function()
+    f:StopMovingOrSizing()
+    UI:SaveGeometry()
+  end)
+
+  f:SetScript("OnSizeChanged", function() if f:IsShown() then UI:Relayout() end end)
+  f:SetScript("OnShow", function() UI:Rebuild() end)
+  f:SetScript("OnHide", function()
+    UI.pendingRebuild = false
+    -- closed by Escape or the close button: close the game's bags too, so they stay in step
+    if ns.AnyBagOpen() and CloseAllBags then CloseAllBags() end
+  end)
+  -- deferred re-sort (see Frozen): applied once the mouse has left and no item is held
+  local wait = 0
+  f:SetScript("OnUpdate", function(_, elapsed)
+    if not UI.pendingRebuild then return end
+    wait = wait + elapsed
+    if wait < 0.2 then return end
+    wait = 0
+    if not UI:Frozen() then UI:Rebuild() end
+  end)
+
+  if UISpecialFrames then tinsert(UISpecialFrames, "ForeverBagsFrame") end
+  self:RestoreGeometry()
+  f:Hide()
+end
+
+function UI:RestoreGeometry()
+  local f, s = self.frame, ns.db.settings
+  f:SetSize(s.width, s.height)
+  f:ClearAllPoints()
+  if s.point then
+    f:SetPoint(s.point[1], UIParent, s.point[2], s.point[3], s.point[4])
+  else
+    f:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 110)
+  end
+end
+
+function UI:SaveGeometry()
+  local f, s = self.frame, ns.db.settings
+  s.width, s.height = math.floor(f:GetWidth() + 0.5), math.floor(f:GetHeight() + 0.5)
+  local point, _, relativePoint, x, y = f:GetPoint()
+  if point then s.point = { point, relativePoint, x, y } end
+end
+
+-- While true, slots keep their place: contents update in place (a sold item leaves an empty
+-- slot) and the re-sort waits. True while the mouse is over the window, an item is held, or a
+-- vendor, bank, trade, mail or auction window is open.
+function UI:Frozen()
+  if self.frame:IsMouseOver() then return true end
+  if GetCursorInfo and GetCursorInfo() then return true end
+  for _, name in ipairs(FREEZE_FRAMES) do
+    local w = _G[name]
+    if w and w.IsShown and w:IsShown() then return true end
+  end
+  return false
+end
+
+-- contentsChanged: items moved, appeared or left (else only locks or cooldowns changed).
+-- Coalesced to one update per frame.
+function UI:RequestUpdate(contentsChanged)
+  if not self.frame or not self.frame:IsShown() then return end
+  self.wantRebuild = self.wantRebuild or contentsChanged
+  if self.updateQueued then return end
+  self.updateQueued = true
+  local function run()
+    self.updateQueued = false
+    local rebuild = self.wantRebuild
+    self.wantRebuild = false
+    if not self.frame:IsShown() then return end
+    if rebuild and not self:Frozen() then
+      self:Rebuild()
+    else
+      if rebuild then self.pendingRebuild = true end
+      self:UpdateButtons()
+    end
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(0.05, run) else run() end
+end
+
+-- Reads the bags, sorts them into categories, and lays them out.
+function UI:Rebuild()
+  local bags, slots, pending = ns.Collect()
+  self.bags, self.pendingInfo, self.pendingRebuild = bags, pending, false
+  self.cats = Categories.Build(bags, slots)
+  self:Relayout()
+end
+
+-- Places the current categories (no re-sort): after a resize, a collapse, or a Rebuild.
+function UI:Relayout()
+  if not self.cats or not self.frame then return end
+  local f = self.frame
+  local width = f:GetWidth() - 2 * PAD
+  local view = f:GetHeight() - TITLE_H - FOOTER_H
+  local lay = Layout.Fit(self.cats, ns.collapsed, width, view, ns.db.settings.slotSize, SCROLLBAR_W)
+
+  self.scroll:SetPoint("BOTTOMRIGHT", -(PAD + (lay.scroll and SCROLLBAR_W or 0)), FOOTER_H)
+  if self.scrollBar then self.scrollBar:SetShown(lay.scroll and true or false) end
+  if not lay.scroll then self.scroll:SetVerticalScroll(0) end
+  self.child:SetSize(lay.width, math.max(lay.height, 1))
+
+  local usedButtons, scale = {}, lay.size / BASE
+  for i, block in ipairs(lay.blocks) do
+    local h = headers[i] or NewHeader()
+    headers[i] = h
+    h.key = block.cat.key
+    h:ClearAllPoints()
+    h:SetPoint("TOPLEFT", self.child, "TOPLEFT", 0, -block.headerY)
+    h:SetWidth(lay.width)
+    h.toggle:SetTexture(block.collapsed and "Interface\\Buttons\\UI-PlusButton-Up"
+      or "Interface\\Buttons\\UI-MinusButton-Up")
+    h.text:SetText(Categories.Title(block.cat))
+    h.value:SetText(block.cat.value and block.cat.value > 0 and Money(block.cat.value) or "")
+    h:Show()
+    if block.separatorY then
+      h.sep:ClearAllPoints()
+      h.sep:SetPoint("TOPLEFT", self.child, "TOPLEFT", 0, -block.separatorY)
+      h.sep:SetWidth(lay.width)
+      h.sep:Show()
+    else
+      h.sep:Hide()
+    end
+    for _, p in ipairs(block.slots) do
+      local b = Button(p.rec.bag, p.rec.slot)
+      usedButtons[b] = true
+      b:SetScale(scale)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", self.child, "TOPLEFT", p.x / scale, -p.y / scale)
+      b:Show()
+    end
+  end
+  for i = #lay.blocks + 1, #headers do
+    headers[i]:Hide()
+    headers[i].sep:Hide()
+  end
+  for _, b in pairs(buttons) do
+    if not usedButtons[b] then b:Hide() end
+  end
+  self:UpdateButtons()
+end
+
+function UI:UpdateButtons()
+  for _, b in pairs(buttons) do
+    if b:IsShown() then UpdateButton(b) end
+  end
+  self:UpdateFooter()
+end
+
+function UI:UpdateFooter()
+  local f = self.frame
+  if not f then return end
+  local free, total = 0, 0
+  for _, bag in ipairs(self.bags or {}) do
+    total = total + bag.size
+    free = free + (ns.Try(ns.Container("GetContainerNumFreeSlots"), bag.bag) or 0)
+  end
+  f.free:SetText(L["Free: %d/%d"]:format(free, total))
+  f.money:SetText(Money(GetMoney and GetMoney() or 0))
+end

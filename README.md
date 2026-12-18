@@ -1,0 +1,30 @@
+# ForeverBags
+
+A World of Warcraft addon (Interface 16001, WoW: Forever client) that replaces the default bags with a single window, where items are sorted into titled, collapsible categories. Standalone: no dependency, nothing uploaded. Distributed through the [MyForeverJourney](https://github.com/edalongeville/myforeverjourney) companion (latest GitHub release), not CurseForge.
+
+The addon is still being tested.
+
+## Features
+
+- One resizable, movable window in place of the backpack and bags 1-4. It opens and closes exactly like the game's bags (B key, bag buttons, vendor, mailbox…)
+- Categories, each titled `Title (slots)` and collapsible with +/- (saved per character): quest items, bound gear, tradable gear, consumables, materials, ammunition, other, one per special bag (herb bag, quiver… with its empty slots), trash (with its total sell price), empty slots
+- Slots fill the window's width exactly, and a scroll bar appears only when needed
+- Items never move under the mouse: the grid re-sorts only once the mouse has left the window, no item is held, and no vendor, bank, trade, mail or auction window is open
+- Money and free slots in the footer
+
+See [SPEC.md](SPEC.md) for the exact rules.
+
+## Commands
+
+| Command | |
+| --- | --- |
+| `/fbags` | open or close the bags |
+| `/fbags size <24-64>` | preferred slot size in pixels (default 37) |
+| `/fbags reset` | reset the window's position and size |
+| `/fbags debug` | toggle debug messages |
+
+## Development
+
+Lua 5.1. `tools/check.sh` runs the same checks as the CI (luacheck, busted). Every change to `ForeverBags/` must bump `## Version` in `ForeverBags/ForeverBags.toc`, which the CI checks on pull requests.
+
+Releasing: Actions → Release → Run workflow (from `main`). It tags `v<version>` from the `.toc` and publishes a GitHub release with `ForeverBags-v<version>.zip`, which the companion installs.

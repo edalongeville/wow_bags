@@ -1,0 +1,109 @@
+local function load()
+  _G.GetLocale = function() return "enUS" end
+  local ns = {}
+  assert(loadfile("ForeverBags/Locales.lua"))("ForeverBags", ns)
+  assert(loadfile("ForeverBags/Categories.lua"))("ForeverBags", ns)
+  return ns.Categories
+end
+
+describe("Categories.Classify", function()
+  local C = load()
+  local CL = C.CLASS
+
+  it("puts quest items first, even grey ones", function()
+    assert.equal("quest", C.Classify({ classID = CL.Questitem, quality = 1 }))
+    assert.equal("quest", C.Classify({ classID = CL.Miscellaneous, isQuest = true, quality = 0 }))
+  end)
+
+  it("treats every grey item as trash, gear included", function()
+    assert.equal("trash", C.Classify({ classID = CL.Armor, quality = 0, isBound = true }))
+    assert.equal("trash", C.Classify({ classID = CL.Miscellaneous, quality = 0 }))
+  end)
+
+  it("splits gear by soulbound state (an unbound BoE is tradable)", function()
+    assert.equal("gear_bound", C.Classify({ classID = CL.Weapon, quality = 2, isBound = true }))
+    assert.equal("gear_tradable", C.Classify({ classID = CL.Armor, quality = 2, isBound = false }))
+  end)
+
+  it("sorts the other classes", function()
+    assert.equal("ammo", C.Classify({ classID = CL.Projectile, quality = 1 }))
+    assert.equal("materials", C.Classify({ classID = CL.Tradegoods, quality = 1 }))
+    assert.equal("consumables", C.Classify({ classID = CL.Consumable, quality = 1 }))
+    assert.equal("consumables", C.Classify({ classID = CL.Reagent, quality = 1 }))
+    assert.equal("other", C.Classify({ classID = CL.Recipe, quality = 1 }))
+    assert.equal("other", C.Classify({ quality = 1 })) -- not cached yet
+  end)
+end)
+
+describe("Categories.Build", function()
+  local C = load()
+  local CL = C.CLASS
+  local function item(t) return t end
+
+  local bags = {
+    { bag = 0, size = 4, family = 0 },
+    { bag = 1, size = 3, family = 32, name = "Herb Bag" },
+    { bag = 2, size = 2, family = 32, name = "Herb Bag" },
+    { bag = 3, size = 2, family = 0, name = "Bag" },
+  }
+  local slots = {
+    { bag = 0, slot = 1, item = item({ classID = CL.Armor, quality = 0, sellPrice = 15, count = 1 }) },
+    { bag = 0, slot = 2, item = item({ classID = CL.Miscellaneous, quality = 0, sellPrice = 5, count = 3 }) },
+    { bag = 0, slot = 3 },
+    { bag = 0, slot = 4, item = item({ classID = CL.Weapon, quality = 3, isBound = true }) },
+    { bag = 1, slot = 1 },
+    { bag = 1, slot = 2, item = item({ classID = CL.Tradegoods, quality = 1, name = "Peacebloom" }) },
+    { bag = 1, slot = 3 },
+    { bag = 2, slot = 1 },
+    { bag = 2, slot = 2 },
+    { bag = 3, slot = 1 },
+    { bag = 3, slot = 2, item = item({ classID = CL.Consumable, quality = 1 }) },
+  }
+
+  local cats = C.Build(bags, slots)
+  local keys = {}
+  for i, c in ipairs(cats) do keys[i] = c.key end
+
+  it("orders categories, special bags after the normal ones, trash and empty slots last", function()
+    assert.same({ "gear_bound", "consumables", "bag:Herb Bag", "trash", "empty" }, keys)
+  end)
+
+  it("leaves out categories without slots", function()
+    for _, c in ipairs(cats) do assert.is_true(#c.slots > 0) end
+  end)
+
+  it("merges special bags of the same name, items first then their empty slots", function()
+    local herb = cats[3]
+    assert.equal("Herb Bag", herb.title)
+    assert.equal(5, #herb.slots)
+    assert.equal("Peacebloom", herb.slots[1].item.name)
+    for i = 2, 5 do assert.is_nil(herb.slots[i].item) end
+    assert.equal("Herb Bag (5)", C.Title(herb))
+  end)
+
+  it("sums the trash sell value, stacks counted", function()
+    assert.equal(15 + 5 * 3, cats[4].value)
+    assert.equal("Trash (2)", C.Title(cats[4]))
+  end)
+
+  it("puts the normal bags' empty slots in the last category", function()
+    assert.equal(2, #cats[5].slots)
+  end)
+end)
+
+describe("Categories.Compare", function()
+  local C = load()
+  it("sorts by quality, class, item level, name, then stack and position", function()
+    local recs = {
+      { bag = 0, slot = 1, item = { quality = 1, classID = 4, ilvl = 10, name = "B" } },
+      { bag = 0, slot = 2, item = { quality = 3, classID = 4, ilvl = 5, name = "Z" } },
+      { bag = 0, slot = 3, item = { quality = 1, classID = 2, ilvl = 1, name = "C" } },
+      { bag = 0, slot = 4, item = { quality = 1, classID = 4, ilvl = 20, name = "A" } },
+      { bag = 0, slot = 5, item = { quality = 1, classID = 4, ilvl = 10, name = "A" } },
+    }
+    table.sort(recs, C.Compare)
+    local order = {}
+    for i, r in ipairs(recs) do order[i] = r.slot end
+    assert.same({ 2, 3, 4, 5, 1 }, order)
+  end)
+end)

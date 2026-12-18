@@ -1,0 +1,293 @@
+-- Saved settings, reading the bags through the game API, events, slash command, and the link
+-- with the game's own bag windows (which stay hidden: ours is shown in their place).
+local ADDON, ns = ...
+local L = ns.L
+
+local DEFAULTS = {
+  slotSize = 37,   -- preferred slot size (the real size is stretched to fill the width)
+  width = 400,
+  height = 480,
+  point = false,   -- { point, relativePoint, x, y } once the window was moved
+  debug = false,
+}
+ns.MIN_SLOT, ns.MAX_SLOT = 24, 64
+
+local Core = CreateFrame("Frame")
+ns.Core = Core
+
+function ns.Print(...)
+  print("|cff33ff99ForeverBags|r:", ...)
+end
+
+function ns.Debug(...)
+  if ns.db and ns.db.settings.debug then ns.Print("|cff888888[debug]|r", ...) end
+end
+
+-- Calls fn when it exists, never raises: Forever blocks some APIs, and a missing or failing one
+-- must only leave a value out.
+local function after(ok, ...)
+  if ok then return ... end
+  ns.Debug("API error:", tostring((...)))
+end
+local function Try(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  return after(pcall(fn, ...))
+end
+ns.Try = Try
+
+local function Container(name)
+  return (C_Container and C_Container[name]) or _G[name]
+end
+ns.Container = Container
+
+local function ItemAPI(name)
+  return (C_Item and C_Item[name]) or _G[name]
+end
+
+-- { iconFileID, stackCount, isLocked, quality, isReadable, hyperlink, itemID, isBound } or nil.
+function ns.ContainerItemInfo(bag, slot)
+  if C_Container and C_Container.GetContainerItemInfo then
+    return Try(C_Container.GetContainerItemInfo, bag, slot)
+  end
+  local tex, count, locked, quality, readable, _, link, _, _, itemID = Try(_G.GetContainerItemInfo, bag, slot)
+  if not tex then return nil end
+  return {
+    iconFileID = tex, stackCount = count, isLocked = locked, quality = quality,
+    isReadable = readable, hyperlink = link, itemID = itemID,
+  }
+end
+
+-- isQuestItem, questID, isActive (table form in recent clients, three values in older ones).
+function ns.QuestInfo(bag, slot)
+  local a, b, c = Try(Container("GetContainerItemQuestInfo"), bag, slot)
+  if type(a) == "table" then return a.isQuestItem, a.questID, a.isActive end
+  return a, b, c
+end
+
+local function IsBound(bag, slot, info)
+  if info.isBound ~= nil then return info.isBound end
+  local loc = ItemLocation and Try(ItemLocation.CreateFromBagAndSlot, ItemLocation, bag, slot)
+  return loc and Try(C_Item and C_Item.IsBound, loc) or false
+end
+
+local function BuildItem(bag, slot, info)
+  local link = info.hyperlink
+  local id = info.itemID or (link and tonumber(link:match("item:(%d+)")))
+  local _, _, _, equipLoc, _, classID, subclassID = Try(ItemAPI("GetItemInfoInstant"), id or link)
+  local name, _, quality, ilvl, _, _, _, _, _, _, sellPrice = Try(ItemAPI("GetItemInfo"), link or id)
+  local isQuest, questID = ns.QuestInfo(bag, slot)
+  local q = info.quality
+  if q == nil or q < 0 then q = quality end
+  local item = {
+    itemID = id, link = link, count = info.stackCount or 1, quality = q,
+    classID = classID, subclassID = subclassID, equipLoc = equipLoc,
+    name = name, ilvl = ilvl, sellPrice = sellPrice or 0,
+    isBound = IsBound(bag, slot, info) and true or false,
+    isQuest = (isQuest or questID) and true or false,
+  }
+  return item, name == nil
+end
+
+ns.FIRST_BAG = 0
+ns.LAST_BAG = NUM_BAG_SLOTS or 4
+
+-- Reads the backpack and the four bags. Returns bags, slots (see Categories.Build) and
+-- whether some item was not in the client's cache yet (GET_ITEM_INFO_RECEIVED will follow).
+function ns.Collect()
+  local bags, slots, pending = {}, {}, false
+  for bag = ns.FIRST_BAG, ns.LAST_BAG do
+    local size = Try(Container("GetContainerNumSlots"), bag) or 0
+    if size > 0 then
+      local family = 0
+      if bag > 0 then family = select(2, Try(Container("GetContainerNumFreeSlots"), bag)) or 0 end
+      local name = bag > 0 and Try(Container("GetBagName"), bag) or nil
+      bags[#bags + 1] = { bag = bag, size = size, family = family, name = name }
+      for slot = 1, size do
+        local info = ns.ContainerItemInfo(bag, slot)
+        local item
+        if info and (info.itemID or info.hyperlink) then
+          local missing
+          item, missing = BuildItem(bag, slot, info)
+          pending = pending or missing
+        end
+        slots[#slots + 1] = { bag = bag, slot = slot, item = item }
+      end
+    end
+  end
+  return bags, slots, pending
+end
+
+------------------------------------------------------------------------------------------------
+-- The game's bag windows (ContainerFrame1..N). They keep working as usual (B key, bag buttons,
+-- opening at a vendor, the mailbox, the bank…), but those showing the backpack or bags 1-4 are
+-- made invisible and moved off screen. Our window is open exactly while one of them is open, so
+-- every way the game opens and closes bags drives ours. Bank bags and the keyring are left alone.
+
+local function Managed(cf)
+  local id = cf:GetID()
+  return id and id >= ns.FIRST_BAG and id <= ns.LAST_BAG
+end
+
+local function ContainerFrames()
+  local list = {}
+  for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+    local cf = _G["ContainerFrame" .. i]
+    if cf then list[#list + 1] = cf end
+  end
+  return list
+end
+
+function ns.AnyBagOpen()
+  for _, cf in ipairs(ContainerFrames()) do
+    if cf:IsShown() and Managed(cf) then return true end
+  end
+  return false
+end
+
+local function Conceal(cf)
+  cf:SetAlpha(0)
+  if cf.SetClampedToScreen then cf:SetClampedToScreen(false) end
+  cf:ClearAllPoints()
+  cf:SetPoint("TOPRIGHT", UIParent, "TOPLEFT", -5000, 5000)
+end
+
+local function ConcealOpen()
+  for _, cf in ipairs(ContainerFrames()) do
+    if cf:IsShown() then
+      if Managed(cf) then Conceal(cf) else cf:SetAlpha(1) end
+    end
+  end
+end
+
+local syncQueued = false
+local function Sync()
+  syncQueued = false
+  ConcealOpen()
+  local f = ns.UI.frame
+  local open = ns.AnyBagOpen()
+  if open and not f:IsShown() then
+    f:Show()
+  elseif not open and f:IsShown() then
+    f:Hide()
+  end
+end
+function ns.QueueSync()
+  if syncQueued then return end
+  syncQueued = true
+  -- next frame: a toggle hides and shows several frames in a row, act on where it ends
+  if C_Timer and C_Timer.After then C_Timer.After(0, Sync) else Sync() end
+end
+
+local function HookContainerFrames()
+  for _, cf in ipairs(ContainerFrames()) do
+    cf:HookScript("OnShow", function(self)
+      if Managed(self) then Conceal(self) else self:SetAlpha(1) end
+      ns.QueueSync()
+    end)
+    cf:HookScript("OnHide", function(self)
+      self:SetAlpha(1)
+      ns.QueueSync()
+    end)
+  end
+  if type(UpdateContainerFrameAnchors) == "function" then
+    hooksecurefunc("UpdateContainerFrameAnchors", ConcealOpen)
+  end
+end
+
+-- Opens or closes the bags the way the game does, so its windows and ours stay in step.
+function ns.Toggle()
+  if type(ToggleAllBags) == "function" then
+    ToggleAllBags()
+  else
+    local f = ns.UI.frame
+    f:SetShown(not f:IsShown())
+  end
+end
+
+------------------------------------------------------------------------------------------------
+-- Events
+
+local function InitDB()
+  ForeverBagsDB = type(ForeverBagsDB) == "table" and ForeverBagsDB or {}
+  local db = ForeverBagsDB
+  db.settings = type(db.settings) == "table" and db.settings or {}
+  for k, v in pairs(DEFAULTS) do
+    if db.settings[k] == nil then db.settings[k] = v end
+  end
+  ns.db = db
+  -- collapsed categories are per character (SavedVariablesPerCharacter)
+  ForeverBagsCharDB = type(ForeverBagsCharDB) == "table" and ForeverBagsCharDB or {}
+  local char = ForeverBagsCharDB
+  char.collapsed = type(char.collapsed) == "table" and char.collapsed or {}
+  ns.collapsed = char.collapsed
+end
+
+local handlers = {}
+
+function handlers.ADDON_LOADED(name)
+  if name ~= ADDON then return end
+  Core:UnregisterEvent("ADDON_LOADED")
+  InitDB()
+  ns.UI:Create()
+end
+
+function handlers.PLAYER_LOGIN()
+  HookContainerFrames()
+  ns.QueueSync()
+end
+
+local function BagsChanged() ns.UI:RequestUpdate(true) end
+local function Visuals() ns.UI:RequestUpdate(false) end
+handlers.BAG_UPDATE = BagsChanged
+handlers.BAG_UPDATE_DELAYED = BagsChanged
+handlers.QUEST_ACCEPTED = BagsChanged
+handlers.QUEST_REMOVED = BagsChanged
+handlers.ITEM_LOCK_CHANGED = Visuals
+handlers.BAG_UPDATE_COOLDOWN = Visuals
+
+function handlers.GET_ITEM_INFO_RECEIVED()
+  if ns.UI.pendingInfo then BagsChanged() end
+end
+
+function handlers.PLAYER_MONEY()
+  ns.UI:UpdateFooter()
+end
+
+Core:SetScript("OnEvent", function(_, event, ...)
+  local h = handlers[event]
+  if h then h(...) end
+end)
+for event in pairs(handlers) do
+  -- an event this client does not know must not stop the others
+  pcall(Core.RegisterEvent, Core, event)
+end
+
+------------------------------------------------------------------------------------------------
+-- /fbags
+
+SLASH_FOREVERBAGS1 = "/fbags"
+SlashCmdList.FOREVERBAGS = function(msg)
+  local cmd, arg = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+  if cmd == "" then
+    ns.Toggle()
+  elseif cmd == "size" then
+    local n = tonumber(arg)
+    if not n or n < ns.MIN_SLOT or n > ns.MAX_SLOT then
+      ns.Print(L["Slot size must be between %d and %d."]:format(ns.MIN_SLOT, ns.MAX_SLOT))
+      return
+    end
+    ns.db.settings.slotSize = math.floor(n)
+    ns.Print(L["Slot size set to %d."]:format(ns.db.settings.slotSize))
+    ns.UI:Relayout()
+  elseif cmd == "reset" then
+    ns.db.settings.point = false
+    ns.db.settings.width, ns.db.settings.height = DEFAULTS.width, DEFAULTS.height
+    ns.UI:RestoreGeometry()
+    ns.Print(L["Window position and size reset."])
+  elseif cmd == "debug" then
+    ns.db.settings.debug = not ns.db.settings.debug
+    ns.Print(L["Debug %s."]:format(ns.db.settings.debug and L["on"] or L["off"]))
+  else
+    ns.Print(L["HELP"])
+  end
+end
