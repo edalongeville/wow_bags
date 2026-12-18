@@ -242,41 +242,36 @@ local function CreateMoneyBar(f)
   f.money = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   f.money:SetPoint("RIGHT", -8, 0)
 
-  -- zoom: smaller / bigger slots, one column more or less per click, left of the money. The
-  -- icon is the search field's magnifier (common-search-magnifyingglass) with a small gold + or -
-  -- in its bottom-right corner; without that atlas, the game's - / + button textures.
-  local function Zoom(sign, fallback, delta, title)
+  -- zoom: one magnifier (the search field's, a plain icon) followed by a - and a + button,
+  -- left of the money. One column more or less per click. The buttons use the game's square
+  -- minus / plus textures (clearly visible); the magnifier falls back to nothing without its atlas.
+  local function Zoom(texUp, texDown, delta, title)
     local b = CreateFrame("Button", nil, bar)
-    b:SetSize(18, 18)
-    local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetAllPoints()
-    local hasAtlas = icon.SetAtlas and ns.Try(function()
-      icon:SetAtlas("common-search-magnifyingglass")
-      return icon:GetAtlas() ~= nil
-    end)
-    if hasAtlas then
-      local mark = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-      mark:SetPoint("CENTER", b, "BOTTOMRIGHT", -3, 4)
-      mark:SetText(sign)
-      mark:SetTextColor(K.GOLD[1], K.GOLD[2], K.GOLD[3])
-      b.mark = mark
-    else
-      icon:SetTexture(fallback)
-    end
-    b.icon = icon
+    b:SetSize(16, 16)
+    b:SetNormalTexture(texUp)
+    b:SetPushedTexture(texDown)
     b:SetHighlightTexture(TEX.HIGHLIGHT, "ADD")
     b:SetScript("OnClick", function() UI:Zoom(delta) end)
     ns.Tooltip(b, title)
     return b
   end
-  f.zoomIn = Zoom("+", TEX.PLUS, 1, L["Bigger slots"])
+  f.zoomIn = Zoom(TEX.PLUS, TEX.PLUS_DOWN, 1, L["Bigger slots"])
   f.zoomIn:SetPoint("RIGHT", f.money, "LEFT", -10, 0)
-  f.zoomOut = Zoom("-", TEX.MINUS, -1, L["Smaller slots"])
-  f.zoomOut:SetPoint("RIGHT", f.zoomIn, "LEFT", -4, 0)
+  f.zoomOut = Zoom(TEX.MINUS, TEX.MINUS_DOWN, -1, L["Smaller slots"])
+  f.zoomOut:SetPoint("RIGHT", f.zoomIn, "LEFT", -2, 0)
+  f.zoomIcon = bar:CreateTexture(nil, "ARTWORK")
+  f.zoomIcon:SetSize(16, 16)
+  f.zoomIcon:SetPoint("RIGHT", f.zoomOut, "LEFT", -3, 0)
+  if not (f.zoomIcon.SetAtlas and ns.Try(function()
+    f.zoomIcon:SetAtlas("common-search-magnifyingglass")
+    return f.zoomIcon:GetAtlas() ~= nil
+  end)) then
+    f.zoomIcon:Hide()
+  end
 
   f.free = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   f.free:SetPoint("LEFT", 8, 0)
-  f.free:SetPoint("RIGHT", f.zoomOut, "LEFT", -8, 0) -- a long message ends with "…"
+  f.free:SetPoint("RIGHT", f.zoomIcon, "LEFT", -8, 0) -- a long message ends with "…"
   f.free:SetJustifyH("LEFT")
   f.free:SetWordWrap(false)
 end
