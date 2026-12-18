@@ -8,8 +8,10 @@ Status markers: *(v0.1.0)* is implemented, *(later)* is agreed but not built yet
 
 - One window replaces the backpack, bags 1-4 *(v0.1.0)* and, on clients that have one, the reagent bag slot (`Enum.BagIndex.ReagentBag`, *Sac de composants*) *(v0.1.2)*. It opens and closes on every path the game uses for its own bags: the B key, the bag buttons, and automatic opening at a vendor, mailbox, bank or auction house. The game's bag windows still open and close as usual, but they are invisible and moved off screen. Our window is open exactly while one of them is open, so the two never get out of step. Both the classic per-bag windows (`ContainerFrame1..N`) and the retail-style combined bags window (`ContainerFrameCombinedBags`) are handled *(v0.1.1)*.
 - Bank bags and the keyring keep the game's own windows *(v0.1.0)*. Managing the bank is *(later)*.
+- **Look** *(v0.6.0)*: like the default bags. The window is the game's portrait frame (`PortraitFrameTemplate`, else `ButtonFrameTemplate`, else a plain dark frame): a portrait with the backpack icon at the top left, a title bar with the title and the close button. The default bag window's outline (its `NineSlice` layout) and background (`Bg`) are copied onto it at load, so it matches whatever Forever draws the default bags with. The background is slightly transparent. `/fbags dump` lists the default bag window's parts and what was copied, to fix the look if needed.
+- **Search row** *(v0.6.0)*, under the title bar, right of the portrait: the lock button, the search field, then the sort button (as in the default bags). The search uses the game's bag search (`C_Container.SetItemSearch`: the game marks the items that do not match); without it, the item name is matched. Items that do not match are dimmed, as in the default bags.
+- **Money bar** *(v0.6.0)*: at the bottom, in its own inset: the free/total slots on the left, the money on the right. Money is shown like the default bags: each unit followed by its gold, silver or copper coin icon, from the highest non-zero unit down to copper (`14 [g] 0 [s] 5 [c]`; copper alone below one silver) *(v0.2.0)*. The trash value uses the same format.
 - The window can be moved by dragging any empty area, and resized from the bottom-right grip. Position and size are saved account-wide. Escape and the close button close it, together with the game's bags *(v0.1.0)*.
-- A footer shows the character's money and the bags' free/total slots *(v0.1.0)*. Money is shown like the default bags: each unit followed by its gold, silver or copper coin icon, from the highest non-zero unit down to copper (`14 [g] 0 [s] 5 [c]`; copper alone below one silver) *(v0.2.0)*. The trash value uses the same format.
 - Slot size *(v0.1.0)*: the player sets a preferred slot size (`/fbags size <24-64>`, default 37 px). The window uses as many columns of that size as fit its width, then stretches the slots so the columns fill the width exactly, with no empty space on the right.
 - A vertical scroll bar appears only when the content is taller than the window. Its width is then taken out of the width before the grid is computed *(v0.1.0)*.
 
@@ -52,7 +54,7 @@ Quality (best first), then item class and subclass, then item level (highest fir
 
 *(v0.2.0)*
 
-- A lock button in the title bar, left of the close button, turns **lock mode** on and off. In lock mode the window border turns red, locked items get a red outline and the other items are greyed out (desaturated and darkened) so the locked ones stand out *(v0.4.1)*, and the title becomes "Lock mode" (*Mode verrouillage*); the full instructions are in the lock button's tooltip. The title never runs past the lock button: a title too long for the window ends with "…" *(v0.3.1)*. Clicking an item locks it, and clicking a locked item unlocks it. Empty slots are not affected. Lock mode ends when the lock button is clicked again or the window closes. Items keep their place during lock mode, and the window re-sorts once it ends (see [Stable layout](#stable-layout)).
+- A lock button, left of the search field, turns **lock mode** on and off. In lock mode the window's outline turns red, locked items get a red outline and the other items are greyed out (desaturated and darkened) so the locked ones stand out *(v0.4.1)*, and the title becomes "Lock mode" (*Mode verrouillage*); the full instructions are in the lock button's tooltip. The title never runs past the lock button: a title too long for the window ends with "…" *(v0.3.1)*. Clicking an item locks it, and clicking a locked item unlocks it. Empty slots are not affected. Lock mode ends when the lock button is clicked again or the window closes. Items keep their place during lock mode, and the window re-sorts once it ends (see [Stable layout](#stable-layout)).
 - A lock applies to the **item ID**: every copy of that item is locked, in any slot. Locks are saved **per character** (`ForeverBagsCharDB.locked`).
 - Locked items go to the **Locked** category, shown first, whatever bag they are in. Every locked item shows a small lock badge in its top-right corner.
 - **Protection:** while a vendor, trade, mail or auction window is open, a click on a locked item in our window is caught and does nothing except show "<item> is locked: unlock it to sell or trade it." in the error area. Picking up a locked item by any other path while such a window is open is undone at once (post-hook on `PickupContainerItem`), and a locked item already on the cursor when such a window opens is put back. Outside those windows, locked items can be used, equipped and moved as usual.
@@ -61,12 +63,9 @@ Quality (best first), then item class and subclass, then item level (highest fir
 
 ## Sort button
 
-*(v0.5.0)* A button in the title bar, left of the lock, sorts the bags (also `/fbags sort`):
+*(v0.5.0)* The button right of the search field (also `/fbags sort`) runs the game's own bag cleanup, `C_Container.SortBags`, the function behind the default bags' cleanup button: it merges partial stacks, puts items in their special bags and tidies the bags. Where items sit in the bags does not matter to this window, which sorts by itself. Nothing is ever sorted or merged without a click. When the client has no `C_Container.SortBags`, there is no sort button *(v0.6.0: the addon's own stack-merging fallback was removed)*.
 
-- When the client has `C_Container.SortBags` (what the default bags' button calls), it is used: it merges partial stacks of the same item and tidies the bags. Where items sit in the bags does not matter to this window, which sorts by itself.
-- Otherwise the addon merges the stacks itself: it repeatedly moves the smallest partial stack of an item onto the fullest partial stack of the same item (same link), one move at a time, each once the server has finished the previous one (no item locked), until no item has two partial stacks. It stops if the player holds an item on the cursor, and after 200 moves at most. The plan is pure Lua (`Stacks.lua`, unit-tested).
-- `/fbags status` says which of the two is used.
-- A sort is asked for, so the window re-sorts as the items move, even with the mouse over it: for 3 seconds after the click, extended by 1.5 s at each bag change (and during the whole fallback merge). Holding an item or lock mode still freeze the layout *(v0.5.1)*.
+- A sort is asked for, so the window re-sorts as the items move, even with the mouse over it: for 3 seconds after the click, extended by 1.5 s at each bag change. Holding an item or lock mode still freeze the layout *(v0.5.1)*.
 
 ## Stable layout
 
@@ -82,11 +81,11 @@ While the layout is frozen, every slot keeps its place and only its contents upd
 
 ## Commands
 
-`/fbags` (open or close), `/fbags size <24-64>`, `/fbags reset` (position and size), `/fbags sort` (sort and merge stacks), `/fbags status` (the bag windows the addon found, whether they are hooked and shown, and the number of bag slots; for diagnosing in game), `/fbags debug`.
+`/fbags` (open or close), `/fbags size <24-64>`, `/fbags reset` (position and size), `/fbags sort` (sort and merge stacks), `/fbags status` (the bag windows the addon found, whether they are hooked and shown, the number of bag slots; for diagnosing in game), `/fbags dump` (the default bag window's parts and what our window copied), `/fbags debug`.
 
 ## Implementation notes
 
-- `Categories.lua` and `Layout.lua` are pure Lua with no game API, and are unit-tested in `spec/`. `Core.lua` reads the bags through `C_Container` / `C_Item`, with a fallback to the older globals. `UI.lua` draws the window.
+- `Categories.lua`, `Layout.lua` and `Money.lua` are pure Lua with no game API, and are unit-tested in `spec/`. `Core.lua` reads the bags through `C_Container` / `C_Item`, with a fallback to the older globals. `UI.lua` draws the window.
 - Item buttons are the game's own `ContainerFrameItemButtonTemplate`, one per real (bag, slot), so clicking, dragging, tooltips, selling, linking and splitting stacks behave as in the default bags. Other slot sizes come from scaling the button. If the template cannot be created, a plain item button with the same click handling is used instead.
 - The game's button glows on items the client marks "new" (retail-style clients mark every item new at login). The window does not highlight new items yet: the glow (`NewItemTexture`, `BattlepayItemTexture`) and its animations are kept hidden, and closing the window clears the new-item marks (`C_NewItems.ClearAll`), as the default bags do *(v0.3.2)*. `/fbags status` reports how many glows are still shown.
 - Every game API call goes through `ns.Try`, because Forever blocks some APIs (MyForeverJourney found the combat log blocked). A failing call only leaves a value out.
@@ -99,4 +98,4 @@ While the layout is frozen, every slot keeps its place and only its contents upd
 
 ## Later
 
-Bank, keyring, a search box, a "sell all trash" button at vendors, highlighting new items, a bag-swap bar, and reordering, renaming or user-defined categories.
+Bank, keyring, a "sell all trash" button at vendors, highlighting new items, a bag-swap bar, and reordering, renaming or user-defined categories.

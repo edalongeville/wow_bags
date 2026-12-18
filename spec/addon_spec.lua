@@ -167,7 +167,7 @@ describe("ForeverBags", function()
     local sword = buttonOf(0, 2)
     assert.is_false(sword.shield:IsShown())
     ns.UI:SetLockMode(true)
-    assert.equal("Lock mode", ns.UI.frame.title:GetText())
+    assert.equal("Lock mode", ns.UI.titleText)
     assert.is_true(sword.shield:IsShown())
     assert.is_true(ns.UI:Frozen())
     sword.shield:GetScript("OnClick")(sword.shield)
@@ -278,6 +278,42 @@ describe("ForeverBags", function()
     H.bags[0].items[2] = nil
     H.fire("BAG_UPDATE", 0); H.runTimers()
     assert.is_true(ns.UI.pendingRebuild)
+  end)
+
+  it("has no sort button without the game's bag sort", function()
+    local ns = setup()
+    assert.is_false(ns.UI.frame.sort:IsShown())
+    SlashCmdList.FOREVERBAGS("sort") -- nothing to do, no error
+  end)
+
+  it("dims items that do not match the search", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    ns.UI.searchBox:SetText("sword")
+    ns.UI:UpdateButtons()
+    assert.is_nil(buttonOf(0, 2).filtered)  -- Sword
+    assert.is_true(buttonOf(0, 1).filtered) -- Torn shirt
+    ns.UI.searchBox:SetText("")
+    ns.UI:UpdateButtons()
+    assert.is_nil(buttonOf(0, 1).filtered)
+  end)
+
+  it("uses the game's search marks when the client has a bag search", function()
+    setup()
+    _G.C_Container.SetItemSearch = function() end
+    H.bags[0].items[1].isFiltered = true
+    ToggleAllBags(); H.runTimers()
+    H.fire("INVENTORY_SEARCH_UPDATE"); H.runTimers()
+    assert.is_true(buttonOf(0, 1).filtered)
+    assert.is_nil(buttonOf(0, 2).filtered)
+  end)
+
+  it("prints the default bag window's parts with /fbags dump", function()
+    setup({ combined = true })
+    SlashCmdList.FOREVERBAGS("dump")
+    local out = table.concat(H.printed, "\n")
+    assert.matches("default bag window: ContainerFrameCombinedBags", out, 1, true)
+    assert.matches("ours: template=PortraitFrameTemplate", out, 1, true)
   end)
 
   it("shows money with coin icons", function()

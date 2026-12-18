@@ -11,7 +11,8 @@ The addon is still being tested.
 - Slots fill the window's width exactly, and a scroll bar appears only when needed
 - Items never move under the mouse: the grid re-sorts only once the mouse has left the window, no item is held, and no vendor, bank, trade, mail or auction window is open
 - Item locking: click the lock in the title bar, then click items to lock or unlock them. Locked items get their own category and a lock badge, and they can't be sold, traded, mailed or auctioned until unlocked
-- A sort button that merges partial stacks of the same item (the game's own bag sort when available)
+- The default bags' look (portrait, title bar, outline, background, money bar) and their search field
+- A sort button: the game's own bag cleanup (merges stacks, fills special bags)
 - Money with coin icons, like the default bags, and free slots in the footer
 
 See [SPEC.md](SPEC.md) for the exact rules.
@@ -25,6 +26,7 @@ See [SPEC.md](SPEC.md) for the exact rules.
 | `/fbags reset` | reset the window's position and size |
 | `/fbags sort` | sort the bags and merge partial stacks |
 | `/fbags status` | diagnostics: the bag windows found and hooked |
+| `/fbags dump` | diagnostics: the default bag window's parts, to match its look |
 | `/fbags debug` | toggle debug messages |
 
 ## Development
