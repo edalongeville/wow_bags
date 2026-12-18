@@ -232,6 +232,10 @@ function UI:Create()
 
   f.title = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
   f.title:SetPoint("TOPLEFT", PAD + 2, -8)
+  -- stops before the lock and close buttons; a title too long for a narrow window ends with "…"
+  f.title:SetPoint("TOPRIGHT", -62, -8)
+  f.title:SetJustifyH("LEFT")
+  f.title:SetWordWrap(false)
   f.title:SetText(L["Bags"])
 
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
@@ -351,7 +355,7 @@ function UI:SetLockMode(on)
   self.lockMode = on
   local f = self.frame
   f.lock:SetNormalTexture(on and LOCK_ON or LOCK_OFF)
-  f.title:SetText(on and L["Lock mode: click items to lock or unlock them."] or L["Bags"])
+  f.title:SetText(on and L["Lock mode"] or L["Bags"])
   if f.SetBackdropBorderColor then
     if on then f:SetBackdropBorderColor(1, 0.82, 0, 1) else f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1) end
   end
