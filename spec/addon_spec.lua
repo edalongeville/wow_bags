@@ -173,8 +173,17 @@ describe("ForeverBags", function()
     sword.shield:GetScript("OnClick")(sword.shield)
     assert.is_true(ForeverBagsCharDB.locked[2])
     assert.is_true(sword.lockBadge:IsShown())
+    assert.is_true(sword.lockOutline[1]:IsShown()) -- red outline in lock mode
+    assert.is_nil(sword.dimmed)
+    local shirt = buttonOf(0, 1)
+    assert.is_true(shirt.dimmed)                    -- not locked: greyed out
+    assert.is_true(shirt._desat)
+    assert.is_false(shirt.lockOutline[1]:IsShown())
     assert.same({ "quest", "gear_bound", "materials", "trash", "bag:Herb Bag", "empty" }, keys(ns)) -- no move yet
     ns.UI:SetLockMode(false)
+    assert.is_false(sword.lockOutline[1]:IsShown()) -- outline only in lock mode
+    assert.is_true(sword.lockBadge:IsShown())
+    assert.is_nil(shirt.dimmed)
     ns.UI.frame:GetScript("OnUpdate")(ns.UI.frame, 0.5)
     assert.same({ "locked", "quest", "materials", "trash", "bag:Herb Bag", "empty" }, keys(ns))
     assert.is_false(sword.shield:IsShown())
