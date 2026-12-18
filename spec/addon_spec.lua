@@ -343,6 +343,23 @@ describe("ForeverBags", function()
     assert.is_true(ns.UI:Frozen())
   end)
 
+  it("collapses all categories, then expands them all, with the +/- button", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    local fold = ns.UI.frame.fold
+    assert.is_true(ns.UI:AnyExpanded())
+    fold:GetScript("OnClick")(fold)
+    for _, cat in ipairs(ns.UI.cats) do assert.is_true(ForeverBagsCharDB.collapsed[cat.key]) end
+    assert.is_false(buttonOf(0, 2):IsShown())
+    fold:GetScript("OnClick")(fold)
+    for _, cat in ipairs(ns.UI.cats) do assert.is_nil(ForeverBagsCharDB.collapsed[cat.key]) end
+    assert.is_true(buttonOf(0, 2):IsShown())
+    -- one collapsed category: the button collapses the others
+    ns.collapsed.trash = true
+    fold:GetScript("OnClick")(fold)
+    assert.is_false(ns.UI:AnyExpanded())
+  end)
+
   it("shows money with coin icons", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()
