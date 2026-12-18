@@ -433,7 +433,7 @@ describe("ForeverBags", function()
     local tabs = ns.UI.frame.tabs
     assert.equal(4, #tabs)
     assert.is_true(tabs[4]:IsShown())
-    assert.equal(ns.TEX.KEYRING, tabs[4].keyIcon._texture)
+    assert.equal(ns.TEX.KEYRING, tabs[4].icon._texture)
     assert.equal("Keyring (1)", tabs[4].tooltipTitle)
     -- its items and free slots are in one category of their own, not in the bags tab or the count
     assert.same({ "quest", "gear_bound", "materials", "keyring", "trash", "bag:Herb Bag", "empty" }, keys(ns))
@@ -446,6 +446,30 @@ describe("ForeverBags", function()
     end)())
     assert.equal("Keyring (1)", ns.Categories.Title(ns.UI:ShownCategories()[1])) -- the key only, no free slot
     assert.equal("keyring", ForeverBagsCharDB.tab)
+  end)
+
+  it("shows the tabs as icons when the window is too narrow for the labels", function()
+    local ns = setup({ keyring = true })
+    ToggleAllBags(); H.runTimers()
+    local f = ns.UI.frame
+    local tabs = f.tabs
+    assert.is_false(ns.UI.tabsCompact)
+    assert.equal("Bags (2)", tabs[1]:GetText())
+    assert.is_false(tabs[1].icon:IsShown())
+    f:SetWidth(ns.K.MIN_W)
+    f:GetScript("OnSizeChanged")(f)
+    assert.is_true(ns.UI.tabsCompact)
+    for i = 1, 4 do
+      assert.equal("", tabs[i]:GetText() or "")
+      assert.is_true(tabs[i].icon:IsShown())
+      assert.equal(ns.K.TAB_ICON_W, tabs[i]:GetWidth())
+    end
+    assert.equal("Bags (2)", tabs[1].tooltipTitle)
+    -- the four icon tabs fit at the minimum width
+    assert.is_true(4 * ns.K.TAB_ICON_W + 6 + ns.K.PORTRAIT_W + 4 + ns.K.TAB_CLOSE <= ns.K.MIN_W)
+    f:SetWidth(400)
+    f:GetScript("OnSizeChanged")(f)
+    assert.equal("Bags (2)", tabs[1]:GetText())
   end)
 
   it("hides the keyring tab, and falls back to the bags tab, without a keyring", function()

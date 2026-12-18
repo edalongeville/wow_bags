@@ -66,6 +66,9 @@ ns.TEX = {
   HIGHLIGHT = "Interface\\Buttons\\ButtonHilight-Square",
   PLUS = "Interface\\Buttons\\UI-PlusButton-Up",
   MINUS = "Interface\\Buttons\\UI-MinusButton-Up",
+  TAB_BAGS = "Interface\\Icons\\ui-hud-actionbar-bag",
+  TAB_MATERIALS = "Interface\\Icons\\INV_Fabric_Linen_01",
+  TAB_QUESTS = "Interface\\GossipFrame\\AvailableQuestIcon",
   KEYRING = "Interface\\ICONS\\ui-hud-actionbar-keyring", -- the game's keyring icon
   PLUS_DOWN = "Interface\\Buttons\\UI-PlusButton-Down",
   MINUS_DOWN = "Interface\\Buttons\\UI-MinusButton-Down",
@@ -86,7 +89,9 @@ ns.K = {
   TAB_H = 18,         -- tabs in the title bar
   SCROLLBAR_W = 22,   -- room taken by the scroll bar, when there is one
   BASE = 37,          -- an item button's natural size; other sizes are made by scaling
-  MIN_W = 200, MIN_H = 160,
+  MIN_W = 260, MIN_H = 160, -- 260: the four icon tabs, the search row and the close button fit
+  TAB_ICON_W = 30,    -- a tab shown as an icon
+  TAB_CLOSE = 36,     -- room kept free at the right of the tabs for the close button
   -- the lock texture has wide transparent margins: these sizes give a clearly visible padlock
   LOCK_BADGE = 26,    -- on an item (37 px button, scaled with it) and on the sell-junk cover
   LOCK_BUTTON = 30,   -- left of the search field

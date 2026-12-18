@@ -125,13 +125,20 @@ local function CreateTabs(f)
       end
       UI:SetTab(tab)
     end)
-    if tab == "keyring" then
-      b.keyIcon = b:CreateTexture(nil, "ARTWORK")
-      b.keyIcon:SetSize(14, 14)
-      b.keyIcon:SetPoint("CENTER", 0, 1)
-      b.keyIcon:SetTexture(ns.TEX.KEYRING)
-      ns.Tooltip(b, function() return b.tooltipTitle or "" end, nil, "ANCHOR_BOTTOM")
-    end
+    -- every tab has an icon, shown instead of the label when the window is too narrow for the
+    -- labels; the keyring tab is always just its icon. The name and count are in the tooltip.
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(14, 14)
+    b.icon:SetPoint("CENTER", 0, 1)
+    b.icon:SetTexture(ns.TEX["TAB_" .. tab:upper()] or ns.TEX.KEYRING)
+    b.iconOnly = tab == "keyring" or nil
+    b:SetScript("OnEnter", function(self)
+      if not self.compact then return end
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      GameTooltip:SetText(self.tooltipTitle or "")
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b.tab = tab
     f.tabs[i] = b
   end
@@ -355,7 +362,7 @@ end
 
 function UI:RestoreGeometry()
   local f, s = self.frame, ns.db.settings
-  f:SetSize(s.width, s.height)
+  f:SetSize(math.max(s.width, K.MIN_W), math.max(s.height, K.MIN_H)) -- a saved size from before the minimum
   f:ClearAllPoints()
   if s.point then
     f:SetPoint(s.point[1], UIParent, s.point[2], s.point[3], s.point[4])
