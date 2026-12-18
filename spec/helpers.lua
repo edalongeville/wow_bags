@@ -180,7 +180,14 @@ function M.load(opts)
     end,
     GetContainerItemCooldown = function() return 0, 0, 1 end,
     PickupContainerItem = function(bag, slot)
-      local i = bags[bag] and bags[bag].items and bags[bag].items[slot]
+      local b = bags[bag]
+      local i = b and b.items and b.items[slot]
+      if M.cursor and not i and b then -- drop the held item in this empty slot
+        b.items = b.items or {}
+        b.items[slot] = M.info(M.cursor)
+        M.cursor = nil
+        return
+      end
       if i then M.cursor = i.itemID end
     end,
   }

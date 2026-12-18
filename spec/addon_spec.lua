@@ -360,6 +360,37 @@ describe("ForeverBags", function()
     assert.is_false(ns.UI:AnyExpanded())
   end)
 
+  it("drops the held item in the first free slot on a click on a title or an empty area", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    H.cursor = 4 -- a split stack of Peacebloom on the cursor
+    H.fire("CURSOR_CHANGED")
+    assert.matches("free slot", ns.UI.frame.free:GetText(), 1, true)
+    local header
+    for _, f in ipairs(H.frames) do if f.key == "trash" then header = f end end
+    header:GetScript("OnClick")(header)
+    assert.is_nil(H.cursor)
+    assert.equal(4, H.bags[0].items[3].itemID) -- the backpack's free slot, before the herb bag's
+    assert.is_nil(ForeverBagsCharDB.collapsed.trash) -- not collapsed by that click
+    H.fire("CURSOR_CHANGED")
+    assert.matches("Free:", ns.UI.frame.free:GetText(), 1, true)
+    -- the next one goes to the herb bag (no free normal slot left), from an empty area
+    H.cursor = 4
+    ns.UI.child:GetScript("OnMouseUp")(ns.UI.child)
+    assert.equal(4, H.bags[1].items[1].itemID)
+  end)
+
+  it("says when there is no free slot", function()
+    local ns = setup()
+    H.bags[0].items[3] = H.info(6)
+    H.bags[1].items[1], H.bags[1].items[3] = H.info(6), H.info(6)
+    ToggleAllBags(); H.runTimers()
+    H.cursor = 4
+    ns.UI.frame:GetScript("OnMouseUp")(ns.UI.frame)
+    assert.equal(4, H.cursor)
+    assert.matches("No free slot", H.errors[1], 1, true)
+  end)
+
   it("shows money with coin icons", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()

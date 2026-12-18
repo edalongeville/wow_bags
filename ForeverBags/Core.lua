@@ -470,7 +470,10 @@ local function CursorChanged()
   local kind = GetCursorInfo and GetCursorInfo()
   local holding = kind == "item"
   if heldItem and not holding then ns.UI:ItemDropped() end
-  heldItem = holding
+  if holding ~= heldItem then
+    heldItem = holding
+    ns.UI:UpdateFooter() -- the drop hint
+  end
 end
 handlers.CURSOR_CHANGED = CursorChanged
 handlers.CURSOR_UPDATE = CursorChanged
@@ -512,6 +515,45 @@ function ns.Status()
   ns.Print("sell-all-junk button " .. (ns.JunkButton() and "found" or "not found")
     .. ", cover " .. (ns.JunkGuardShown() and "shown" or "hidden")
     .. ", locked grey item: " .. tostring(ns.LockedJunk() or "none"))
+end
+
+------------------------------------------------------------------------------------------------
+-- Drop anywhere: with an item on the cursor, a click on a category title or an empty part of the
+-- window puts it in the first free slot: normal bags first (backpack, then bags 1-4), then the
+-- special bags (the game refuses an item that does not fit there).
+
+function ns.FirstFreeSlot()
+  local special = {}
+  for _, bag in ipairs(ns.BAGS) do
+    local size = Try(Container("GetContainerNumSlots"), bag) or 0
+    local family = 0
+    if bag > 0 then family = select(2, Try(Container("GetContainerNumFreeSlots"), bag)) or 0 end
+    local isSpecial = family ~= 0 or bag == ns.REAGENT_BAG
+    for slot = 1, size do
+      if not ns.ContainerItemInfo(bag, slot) then
+        if not isSpecial then return bag, slot end
+        special[#special + 1] = { bag, slot }
+      end
+    end
+  end
+  if special[1] then return special[1][1], special[1][2] end
+end
+
+function ns.HoldingItem()
+  return GetCursorInfo ~= nil and GetCursorInfo() == "item"
+end
+
+-- true when an item was on the cursor (placed, or no room: the game's error is shown)
+function ns.PlaceCursorItem()
+  if not ns.HoldingItem() then return false end
+  local bag, slot = ns.FirstFreeSlot()
+  if not bag then
+    local msg = L["No free slot."]
+    if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(msg, 1, 0.1, 0.1) else ns.Print(msg) end
+    return true
+  end
+  Try(Container("PickupContainerItem"), bag, slot)
+  return true
 end
 
 ------------------------------------------------------------------------------------------------
