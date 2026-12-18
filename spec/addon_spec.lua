@@ -286,26 +286,34 @@ describe("ForeverBags", function()
     SlashCmdList.FOREVERBAGS("sort") -- nothing to do, no error
   end)
 
-  it("dims items that do not match the search", function()
+  it("shows only the matching items while searching", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()
     ns.UI.searchBox:SetText("sword")
-    ns.UI:UpdateButtons()
-    assert.is_nil(buttonOf(0, 2).filtered)  -- Sword
-    assert.is_true(buttonOf(0, 1).filtered) -- Torn shirt
+    ns.UI:Relayout()
+    assert.same({ "search" }, (function() local k = {} for i, c in ipairs(ns.UI:ShownCategories()) do k[i] = c.key end return k end)())
+    local results = ns.UI:ShownCategories()[1]
+    assert.equal(1, #results.slots)
+    assert.equal(2, results.slots[1].slot)
+    assert.equal("Results (1)", ns.Categories.Title(results))
+    assert.is_true(buttonOf(0, 2):IsShown())
+    assert.is_false(buttonOf(0, 1):IsShown()) -- Torn shirt hidden
+    assert.is_false(buttonOf(0, 3):IsShown()) -- empty slot hidden
     ns.UI.searchBox:SetText("")
-    ns.UI:UpdateButtons()
-    assert.is_nil(buttonOf(0, 1).filtered)
+    ns.UI:Relayout()
+    assert.is_true(buttonOf(0, 1):IsShown())
+    assert.is_true(#ns.UI:ShownCategories() > 1)
   end)
 
   it("uses the game's search marks when the client has a bag search", function()
-    setup()
+    local ns = setup()
     _G.C_Container.SetItemSearch = function() end
     H.bags[0].items[1].isFiltered = true
     ToggleAllBags(); H.runTimers()
+    ns.UI.searchBox:SetText("x")
     H.fire("INVENTORY_SEARCH_UPDATE"); H.runTimers()
-    assert.is_true(buttonOf(0, 1).filtered)
-    assert.is_nil(buttonOf(0, 2).filtered)
+    assert.is_false(buttonOf(0, 1):IsShown()) -- marked by the game as not matching
+    assert.is_true(buttonOf(0, 2):IsShown())
   end)
 
   it("prints the default bag window's parts with /fbags dump", function()

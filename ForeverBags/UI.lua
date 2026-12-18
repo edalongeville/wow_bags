@@ -267,6 +267,7 @@ local function NewHeader()
   h.sep:SetHeight(1)
   h.sep:SetColorTexture(1, 1, 1, 0.2)
   h:SetScript("OnClick", function(self)
+    if self.key == "search" then return end -- the results cannot be collapsed
     ns.collapsed[self.key] = (not ns.collapsed[self.key]) or nil
     UI:Relayout()
   end)
@@ -277,6 +278,13 @@ end
 -- Search. The game's bag search (C_Container.SetItemSearch) marks matching items itself
 -- (GetContainerItemInfo().isFiltered = no match) and fires INVENTORY_SEARCH_UPDATE; without it,
 -- the item name is matched here.
+
+-- The game has (re)marked the items matching its search: show the new results.
+function UI:SearchUpdated()
+  if self.frame and self.frame:IsShown() and self.cats then
+    if self:SearchText() ~= "" then self:Relayout() else self:UpdateButtons() end
+  end
+end
 
 function UI:SearchText()
   local box = self.searchBox
@@ -475,7 +483,7 @@ function UI:Create()
     if C_Container and C_Container.SetItemSearch then
       ns.Try(C_Container.SetItemSearch, eb:GetText() or "")
     end
-    UI:RequestUpdate(false)
+    UI:Relayout() -- show only the results (again when the game has marked the matches)
   end)
   box:HookScript("OnEscapePressed", function(eb) eb:ClearFocus() end)
   self.searchBox = box
@@ -665,12 +673,27 @@ function UI:Rebuild()
 end
 
 -- Places the current categories (no re-sort): after a resize, a collapse, or a Rebuild.
+-- While searching: one "Results (n)" category with only the matching items, in the usual
+-- category and item order; no other category, no empty slot. Otherwise the categories.
+function UI:ShownCategories()
+  if self:SearchText() == "" then return self.cats, ns.collapsed end
+  local results = {}
+  for _, cat in ipairs(self.cats) do
+    for _, rec in ipairs(cat.slots) do
+      local info = ns.ContainerItemInfo(rec.bag, rec.slot)
+      if info and not UI.Filtered(info) then results[#results + 1] = rec end
+    end
+  end
+  return { { key = "search", title = L["Results"], slots = results } }, {}
+end
+
 function UI:Relayout()
   if not self.cats or not self.frame then return end
   local f = self.frame
   local width = f:GetWidth() - 2 * PAD
   local view = f:GetHeight() - TITLE_H - FOOTER_H
-  local lay = Layout.Fit(self.cats, ns.collapsed, width, view, ns.db.settings.slotSize, SCROLLBAR_W)
+  local cats, collapsed = self:ShownCategories()
+  local lay = Layout.Fit(cats, collapsed, width, view, ns.db.settings.slotSize, SCROLLBAR_W)
 
   self.scroll:SetPoint("BOTTOMRIGHT", -(PAD + (lay.scroll and SCROLLBAR_W or 0)), FOOTER_H)
   if self.scrollBar then self.scrollBar:SetShown(lay.scroll and true or false) end
