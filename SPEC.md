@@ -6,7 +6,7 @@ Status markers: *(v0.1.0)* is implemented, *(later)* is agreed but not built yet
 
 ## Window
 
-- One window replaces the backpack and bags 1-4 *(v0.1.0)*. It opens and closes on every path the game uses for its own bags: the B key, the bag buttons, and automatic opening at a vendor, mailbox, bank or auction house. The game's bag windows still open and close as usual, but they are invisible and moved off screen. Our window is open exactly while one of them is open, so the two never get out of step.
+- One window replaces the backpack and bags 1-4 *(v0.1.0)*. It opens and closes on every path the game uses for its own bags: the B key, the bag buttons, and automatic opening at a vendor, mailbox, bank or auction house. The game's bag windows still open and close as usual, but they are invisible and moved off screen. Our window is open exactly while one of them is open, so the two never get out of step. Both the classic per-bag windows (`ContainerFrame1..N`) and the retail-style combined bags window (`ContainerFrameCombinedBags`) are handled *(v0.1.1)*.
 - Bank bags and the keyring keep the game's own windows *(v0.1.0)*. Managing the bank is *(later)*.
 - The window can be moved by dragging any empty area, and resized from the bottom-right grip. Position and size are saved account-wide. Escape and the close button close it, together with the game's bags *(v0.1.0)*.
 - A footer shows the character's money and the bags' free/total slots *(v0.1.0)*.
@@ -52,7 +52,7 @@ While the layout is frozen, every slot keeps its place and only its contents upd
 
 ## Commands
 
-`/fbags` (open or close), `/fbags size <24-64>`, `/fbags reset` (position and size), `/fbags debug`.
+`/fbags` (open or close), `/fbags size <24-64>`, `/fbags reset` (position and size), `/fbags status` (the bag windows the addon found, whether they are hooked and shown, and the number of bag slots; for diagnosing in game), `/fbags debug`.
 
 ## Implementation notes
 

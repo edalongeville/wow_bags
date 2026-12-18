@@ -24,7 +24,7 @@ local base = {
   ["on"] = "on",
   ["off"] = "off",
   ["HELP"] = "/fbags: open or close the bags. /fbags size <24-64>: preferred slot size. "
-    .. "/fbags reset: reset the window's position and size. /fbags debug: toggle debug messages.",
+    .. "/fbags reset: reset the window's position and size. /fbags status: diagnostics. /fbags debug: toggle debug messages.",
 }
 
 local frFR = {
@@ -47,7 +47,7 @@ local frFR = {
   ["on"] = "activé",
   ["off"] = "désactivé",
   ["HELP"] = "/fbags : ouvrir ou fermer les sacs. /fbags size <24-64> : taille souhaitée des emplacements. "
-    .. "/fbags reset : réinitialiser la position et la taille de la fenêtre. /fbags debug : messages de débogage.",
+    .. "/fbags reset : réinitialiser la position et la taille de la fenêtre. /fbags status : diagnostic. /fbags debug : messages de débogage.",
 }
 
 for k, v in pairs(base) do L[k] = v end
