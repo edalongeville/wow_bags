@@ -157,26 +157,43 @@ function UI:SetTab(tab)
   self:Relayout()
 end
 
+-- Labels ("Bags (26)") when they fit between the portrait and the close button, else icons only.
 function UI:UpdateTabs()
   local f = self.frame
   self:RaiseTabs() -- again at each layout: the template may move its parts when shown
   local current = self:Tab()
+  local textWidth, shown = 0, 0
   for i, tab in ipairs(Categories.TABS) do
     local b = f.tabs[i]
     local n = self.cats and Categories.TabCount(self.cats, tab) or 0
-    local title = string.format("%s (%d)", L[TAB_TITLES[tab]], n)
-    if b.keyIcon then
-      -- the keyring tab is just the key icon (the count and name are in its tooltip), and only
-      -- exists when the client has a keyring
-      b.tooltipTitle = title
-      b:SetWidth(30)
-      b:SetShown(self.hasKeyring and true or false)
-      b.keyIcon:SetAlpha(tab == current and 1 or 0.55)
+    b.tooltipTitle = string.format("%s (%d)", L[TAB_TITLES[tab]], n)
+    b.visible = tab ~= "keyring" or self.hasKeyring
+    if b.visible then
+      shown = shown + 1
+      if b.iconOnly then
+        textWidth = textWidth + K.TAB_ICON_W
+      else
+        b:SetText(b.tooltipTitle)
+        textWidth = textWidth + math.max(b:GetTextWidth() or 0, 50) + 16
+      end
+    end
+  end
+  textWidth = textWidth + 2 * math.max(shown - 1, 0)
+  local room = (f:GetWidth() or 0) - K.PORTRAIT_W - 4 - K.TAB_CLOSE
+  local compact = textWidth > room
+  for i, tab in ipairs(Categories.TABS) do
+    local b = f.tabs[i]
+    local selected = tab == current
+    b:SetShown(b.visible and true or false)
+    b.compact = (compact or b.iconOnly) and true or false
+    if b.compact then
+      b:SetText("")
+      b:SetWidth(K.TAB_ICON_W)
     else
-      b:SetText(title)
       b:SetWidth(math.max(b:GetTextWidth() or 0, 50) + 16)
     end
-    local selected = tab == current
+    b.icon:SetShown(b.compact)
+    b.icon:SetAlpha(selected and 1 or 0.55)
     b.selected = selected or nil
     b.bg:SetShown(selected)
     b.line:SetShown(selected)
@@ -185,6 +202,7 @@ function UI:UpdateTabs()
       if selected then fs:SetTextColor(K.GOLD[1], K.GOLD[2], K.GOLD[3]) else fs:SetTextColor(0.65, 0.65, 0.65) end
     end
   end
+  self.tabsCompact = compact
 end
 
 -- The categories to show and their collapsed state: those of the open tab, or while searching
