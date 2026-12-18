@@ -50,7 +50,7 @@ describe("ForeverBags", function()
     H.runTimers()
     assert.is_true(ns.UI.frame:IsShown())
     assert.equal(0, ContainerFrame1._alpha)
-    assert.same({ "quest", "gear_bound", "bag:Herb Bag", "trash", "empty" }, keys(ns))
+    assert.same({ "quest", "gear_bound", "materials", "trash", "bag:Herb Bag", "empty" }, keys(ns))
     assert.equal(12, ns.UI.cats[4].value)
     -- every slot of every bag has a shown button
     local shown = 0
@@ -82,7 +82,7 @@ describe("ForeverBags", function()
     assert.is_true(ns.UI.pendingRebuild)
     ns.UI.frame._mouseOver = false
     ns.UI.frame:GetScript("OnUpdate")(ns.UI.frame, 0.5)
-    assert.same({ "quest", "gear_bound", "bag:Herb Bag", "empty" }, keys(ns))
+    assert.same({ "quest", "gear_bound", "materials", "bag:Herb Bag", "empty" }, keys(ns))
   end)
 
   it("stays frozen while a vendor window is open", function()
@@ -136,8 +136,11 @@ describe("ForeverBags", function()
   it("shows the reagent bag as its own category and hides its game window", function()
     local ns = setup({ combined = true, reagentBag = true })
     ToggleAllBags(); H.runTimers()
-    assert.same({ "quest", "gear_bound", "bag:Herb Bag", "bag:Sac de composants", "trash", "empty" }, keys(ns))
-    assert.equal(4, #ns.UI.cats[4].slots)
+    assert.same({ "quest", "gear_bound", "materials", "trash", "bag:Herb Bag", "bag:Sac de composants", "empty" },
+      keys(ns))
+    assert.equal(2, #ns.UI.cats[3].slots) -- the reagent bag's Peacebloom is with the herb bag's
+    assert.equal(3, #ns.UI.cats[6].slots) -- free slots only
+    assert.equal("Sac de composants (4)", ns.Categories.Title(ns.UI.cats[6]))
     assert.equal(0, ContainerFrame2._alpha)
     assert.matches("Free: 6/11", ns.UI.frame.free:GetText(), 1, true)
     ToggleAllBags(); H.runTimers()
@@ -170,10 +173,10 @@ describe("ForeverBags", function()
     sword.shield:GetScript("OnClick")(sword.shield)
     assert.is_true(ForeverBagsCharDB.locked[2])
     assert.is_true(sword.lockBadge:IsShown())
-    assert.same({ "quest", "gear_bound", "bag:Herb Bag", "trash", "empty" }, keys(ns)) -- no move yet
+    assert.same({ "quest", "gear_bound", "materials", "trash", "bag:Herb Bag", "empty" }, keys(ns)) -- no move yet
     ns.UI:SetLockMode(false)
     ns.UI.frame:GetScript("OnUpdate")(ns.UI.frame, 0.5)
-    assert.same({ "locked", "quest", "bag:Herb Bag", "trash", "empty" }, keys(ns))
+    assert.same({ "locked", "quest", "materials", "trash", "bag:Herb Bag", "empty" }, keys(ns))
     assert.is_false(sword.shield:IsShown())
     -- unlock
     ns.UI:SetLockMode(true)
@@ -227,7 +230,7 @@ describe("ForeverBags", function()
     H.bags[0].items[3] = H.info(4, { _questID = 77 })   -- starts quest 77
     H.bags[1].items[1] = H.info(6, { _questID = 78, _questActive = true }) -- quest already taken: herb bag
     ToggleAllBags(); H.runTimers()
-    assert.same({ "locked", "quest_start", "quest", "bag:Herb Bag", "trash" }, keys(ns))
+    assert.same({ "locked", "quest_start", "quest", "materials", "trash", "bag:Herb Bag" }, keys(ns))
     assert.equal("Quest starters (1)", ns.Categories.Title(ns.UI.cats[2]))
   end)
 

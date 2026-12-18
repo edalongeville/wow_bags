@@ -13,12 +13,11 @@ local CLASS = {
 }
 C.CLASS = CLASS
 
--- Categories of the normal bags, in display order. Special bags come after them, then
--- the trash and the empty slots, always last.
+-- Item categories, in display order. Then the trash, the special bags (free slots only) and the
+-- empty slots of the normal bags, always last.
 C.ORDER = {
   "locked", "quest_start", "quest", "gear_bound", "gear_tradable", "consumables", "materials", "ammo", "other",
 }
-C.TAIL = { "trash", "empty" }
 
 C.TITLES = {
   locked = L["Locked"],
@@ -81,45 +80,56 @@ end
 --   slots: list of { bag = id, slot = n, item = nil (empty) or {
 --            itemID, link, count, quality, classID, subclassID, ilvl, name, sellPrice, isBound, isQuest,
 --            startsQuest, locked } }
--- Returns the ordered list of { key, title, special, slots = { slot records }, value = trash value }.
--- A category without any slot is left out. A special bag (family ~= 0) gets its own category,
--- named after the bag, with its empty slots; special bags of the same name share one category.
+-- Returns the ordered list of { key, title, special, slots = { slot records }, total, value }.
+-- Every item goes to its category, whatever bag it is in. A special bag (family ~= 0: herb bag,
+-- quiver, reagent bag…) gets a category holding only its free slots, titled with its total
+-- number of slots (`total`, free or not); special bags of the same name share one category, and
+-- it is shown even when the bag is full. Other categories without a slot are left out.
+-- `value` is the trash's total sell price.
 function C.Build(bags, slots)
-  local familyOf, nameOf = {}, {}
+  local special, specialOf = {}, {}
   for _, b in ipairs(bags) do
-    familyOf[b.bag] = b.family or 0
-    nameOf[b.bag] = b.name
+    if (b.family or 0) ~= 0 then
+      local name = b.name or L["Special bag"]
+      local key = "bag:" .. name
+      local g = specialOf[key]
+      if not g then
+        g = { key = key, title = name, special = true, slots = {}, total = 0 }
+        specialOf[key] = g
+        special[#special + 1] = g
+      end
+      g.total = g.total + (b.size or 0)
+      specialOf[b.bag] = g
+    end
   end
 
-  local groups, special = {}, {}
-  local function add(key, title, isSpecial, rec)
+  local groups = {}
+  local function add(key, title, rec)
     local g = groups[key]
     if not g then
-      g = { key = key, title = title, special = isSpecial, slots = {} }
+      g = { key = key, title = title, special = false, slots = {} }
       groups[key] = g
-      if isSpecial then special[#special + 1] = key end
     end
     g.slots[#g.slots + 1] = rec
   end
 
   for _, rec in ipairs(slots) do
-    if (familyOf[rec.bag] or 0) ~= 0 then
-      local name = nameOf[rec.bag] or L["Special bag"]
-      add("bag:" .. name, name, true, rec)
-    elseif rec.item then
+    if rec.item then
       local key = C.Classify(rec.item)
-      add(key, C.TITLES[key], false, rec)
+      add(key, C.TITLES[key], rec)
+    elseif specialOf[rec.bag] then
+      local g = specialOf[rec.bag]
+      g.slots[#g.slots + 1] = rec
     else
-      add("empty", C.TITLES.empty, false, rec)
+      add("empty", C.TITLES.empty, rec)
     end
   end
 
   local out = {}
-  local function emit(key)
-    local g = groups[key]
+  local function emit(g)
     if not g then return end
     table.sort(g.slots, C.Compare)
-    if key == "trash" then
+    if g.key == "trash" then
       local value = 0
       for _, rec in ipairs(g.slots) do
         value = value + (rec.item.sellPrice or 0) * (rec.item.count or 1)
@@ -128,13 +138,15 @@ function C.Build(bags, slots)
     end
     out[#out + 1] = g
   end
-  for _, key in ipairs(C.ORDER) do emit(key) end
-  for _, key in ipairs(special) do emit(key) end
-  for _, key in ipairs(C.TAIL) do emit(key) end
+  for _, key in ipairs(C.ORDER) do emit(groups[key]) end
+  emit(groups.trash)
+  for _, g in ipairs(special) do emit(g) end
+  emit(groups.empty)
   return out
 end
 
--- "Title (n)": n is the number of slots of the category.
+-- "Title (n)": n is the number of slots of the category, or for a special bag its total number
+-- of slots, free or not.
 function C.Title(cat)
-  return string.format("%s (%d)", cat.title or cat.key, #cat.slots)
+  return string.format("%s (%d)", cat.title or cat.key, cat.total or #cat.slots)
 end

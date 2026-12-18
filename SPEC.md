@@ -15,11 +15,11 @@ Status markers: *(v0.1.0)* is implemented, *(later)* is agreed but not built yet
 
 ## Categories
 
-Each category is titled `Title (<number of slots>)` and holds exactly the slots of the items it contains. It has a +/- toggle: clicking the title collapses or expands it. The collapsed state is saved **per character** *(v0.1.0)*. A horizontal line separates categories. A category is shown only when at least one slot belongs to it.
+Each category is titled `Title (<number of slots>)` (for a special bag: its total number of slots) and holds exactly the slots of the items it contains. It has a +/- toggle: clicking the title collapses or expands it. The collapsed state is saved **per character** *(v0.1.0)*. A horizontal line separates categories. A category is shown only when at least one slot belongs to it, except a special bag's, which is always shown.
 
 Display order:
 
-0. **Locked** (*Verrouillés*): every locked item of the normal bags (see [Locked items](#locked-items))
+0. **Locked** (*Verrouillés*): every locked item (see [Locked items](#locked-items))
 1. **Quest starters** (*Débutent une quête*) *(v0.3.0)*: items that start a quest the character has not accepted yet (`GetContainerItemQuestInfo` gives a quest ID that is not active; the "!" on the icon). Once the quest is accepted, an item that is kept moves to Quest items
 2. **Quest items** (*Objets de quête*): the Quest item class, or any item the game marks as a quest item or as one that starts a quest
 3. **Bound gear** (*Équipement lié*): weapons and armour that are soulbound
@@ -28,15 +28,21 @@ Display order:
 6. **Materials** (*Matériaux*): the game's "Trade Goods" item class (*Artisanat*), i.e. crafting materials such as ore, bars, herbs, cloth and leather
 7. **Ammunition** (*Munitions*): the Projectile class, when it sits in a normal bag
 8. **Other** (*Divers*): the catch-all, so every item always has a category (recipes, keys, containers, hearthstone, miscellaneous, and items not in the client cache yet)
-9. **One category per special bag**, in bag order, named after the bag
-10. **Trash** (*Camelote*): every grey (Poor quality) item, grey gear included. The title line also shows the total vendor sell price of its contents, with stacks counted
+9. **Trash** (*Camelote*): every grey (Poor quality) item, grey gear included. The title line also shows the total vendor sell price of its contents, with stacks counted
+10. **One category per special bag**, in bag order, named after the bag: its free slots only (see below) *(v0.4.0)*
 11. **Empty slots** (*Emplacements libres*): every empty slot of the normal bags, always last
 
 When an item matches several rules, the first match wins: Locked > Quest starter > Quest > Trash > Ammunition > Gear > Materials > Consumables > Other.
 
 ### Special bags
 
-A bag whose item family is not 0 (quiver, ammo pouch, herb bag, enchanting bag, soul bag…) gets its own category, named after the bag. It holds everything stored in that bag, followed by **its empty slots**: those slots can only take that kind of item, so they are shown with the bag rather than in *Empty slots*. Two special bags with the same name share one category *(v0.1.0)*. The reagent bag is always a special bag, even when the client reports family 0 for it, because its slots only take reagents *(v0.1.2)*.
+A bag whose item family is not 0 (quiver, ammo pouch, herb bag, enchanting bag, soul bag…) gets its own category, named after the bag, near the end: after Trash, just before *Empty slots* *(v0.4.0)*.
+
+- The items stored in a special bag go to their own category, like any other item (a herb in a herb bag is in Materials). This avoids having materials split between Materials and the bag's category.
+- The bag's category holds **only its free slots**: those slots can only take that kind of item, so they are shown with the bag rather than in *Empty slots*.
+- Its title shows the bag's **total number of slots**, free or not: `Sac de composants en étoffe runique (14)`.
+- It is shown even when the bag is full (title only), so the bag and its size stay visible.
+- Two special bags with the same name share one category, and their sizes add up *(v0.1.0)*. The reagent bag is always a special bag, even when the client reports family 0 for it, because its slots only take reagents *(v0.1.2)*.
 
 ### Order inside a category
 
@@ -48,7 +54,7 @@ Quality (best first), then item class and subclass, then item level (highest fir
 
 - A lock button in the title bar, left of the close button, turns **lock mode** on and off. In lock mode the window border turns gold and the title becomes "Lock mode" (*Mode verrouillage*); the full instructions are in the lock button's tooltip. The title never runs past the lock button: a title too long for the window ends with "…" *(v0.3.1)*. Clicking an item locks it, and clicking a locked item unlocks it. Empty slots are not affected. Lock mode ends when the lock button is clicked again or the window closes. Items keep their place during lock mode, and the window re-sorts once it ends (see [Stable layout](#stable-layout)).
 - A lock applies to the **item ID**: every copy of that item is locked, in any slot. Locks are saved **per character** (`ForeverBagsCharDB.locked`).
-- Locked items of the normal bags go to the **Locked** category, shown first. A locked item in a special bag stays in that bag's category. Every locked item shows a small lock badge in its top-right corner.
+- Locked items go to the **Locked** category, shown first, whatever bag they are in. Every locked item shows a small lock badge in its top-right corner.
 - **Protection:** while a vendor, trade, mail or auction window is open, a click on a locked item in our window is caught and does nothing except show "<item> is locked: unlock it to sell or trade it." in the error area. Picking up a locked item by any other path while such a window is open is undone at once (post-hook on `PickupContainerItem`), and a locked item already on the cursor when such a window opens is put back. Outside those windows, locked items can be used, equipped and moved as usual.
 - **The game's "sell all junk" button** *(v0.2.1)*: the vendor window's button (`MerchantSellAllJunkButton`) sells every grey item from the server, locked or not. While the bags hold a locked grey item, a cover of ours sits over that button: darkened, with a lock badge, a tooltip, and a click that only shows "You carry a locked grey item (<item>): selling all junk would sell it too. Unlock it, or sell the other grey items one by one." The cover follows locks, bag changes and vendor page changes (`MerchantFrame_Update`). The game's button itself is never disabled or changed, to avoid tainting it. `/fbags status` says whether the button was found and the cover is shown.
 - **Limits:** the protection covers this window, picked-up items and the game's sell-all-junk button. Another addon's automatic selling (it calls `UseContainerItem` or `C_MerchantFrame.SellAllJunkItems` directly) cannot be stopped. Deleting an item is not blocked.
