@@ -22,6 +22,9 @@ local QUEST_BORDER = "Interface\\ContainerFrame\\UI-Icon-QuestBorder"
 -- once they close.
 local FREEZE_FRAMES = { "MerchantFrame", "BankFrame", "TradeFrame", "MailFrame", "AuctionFrame", "AuctionHouseFrame" }
 local LOCK_ON = "Interface\\Buttons\\LockButton-Locked-Up"
+-- the lock texture has wide transparent margins: these sizes give a clearly visible padlock
+local LOCK_BADGE = 26   -- on an item (37 px button, scaled with it)
+local LOCK_BUTTON = 32  -- in the title bar, as tall as the close button
 local LOCK_OFF = "Interface\\Buttons\\LockButton-Unlocked-Up"
 
 local buttons, holders, headers = {}, {}, {}
@@ -90,8 +93,8 @@ local function NewButton(bag, slot)
   -- lock badge, top right corner
   b.lockBadge = b:CreateTexture(nil, "OVERLAY", nil, 7)
   b.lockBadge:SetTexture(LOCK_ON)
-  b.lockBadge:SetSize(16, 16)
-  b.lockBadge:SetPoint("TOPRIGHT", 3, 3)
+  b.lockBadge:SetSize(LOCK_BADGE, LOCK_BADGE)
+  b.lockBadge:SetPoint("TOPRIGHT", 5, 5)
   b.lockBadge:Hide()
 
   -- shield over the button: catches clicks in lock mode (lock / unlock) and, on a locked item,
@@ -235,8 +238,8 @@ function UI:Create()
   close:SetPoint("TOPRIGHT", 2, 2)
 
   local lock = CreateFrame("Button", nil, f)
-  lock:SetSize(20, 20)
-  lock:SetPoint("RIGHT", close, "LEFT", -2, 0)
+  lock:SetSize(LOCK_BUTTON, LOCK_BUTTON)
+  lock:SetPoint("RIGHT", close, "LEFT", 2, 0)
   lock:SetNormalTexture(LOCK_OFF)
   lock:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   lock:SetScript("OnClick", function() UI:SetLockMode(not UI.lockMode) end)
