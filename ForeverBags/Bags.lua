@@ -169,6 +169,10 @@ end
 -- was on the cursor (placed, or no room left: an error is shown and it stays on the cursor).
 function ns.PlaceCursorItem()
   if not ns.HoldingItem() then return false end
+  if ns.InCombat() then
+    ns.ShowError(ns.L["Not possible in combat."]) -- the item stays on the cursor
+    return true
+  end
   local bag, slot = ns.FirstFreeSlot()
   if not bag then
     ns.ShowError(ns.L["No free slot."])

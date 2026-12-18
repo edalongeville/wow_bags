@@ -396,6 +396,28 @@ describe("ForeverBags", function()
     assert.matches("No free slot", H.errors[1], 1, true)
   end)
 
+  it("never moves items or sorts in combat: the game blocks those calls", function()
+    local ns = setup()
+    local sorted, picked = 0, 0
+    _G.C_Container.SortBags = function() sorted = sorted + 1 end
+    local pickup = _G.C_Container.PickupContainerItem
+    _G.C_Container.PickupContainerItem = function(...) picked = picked + 1; return pickup(...) end
+    ToggleAllBags(); H.runTimers()
+    H.combat = true
+    H.cursor = 4
+    ns.UI.frame:GetScript("OnMouseUp")(ns.UI.frame)
+    assert.equal(0, picked)
+    assert.equal(4, H.cursor) -- still on the cursor
+    assert.matches("combat", H.errors[1], 1, true)
+    ns.UI.frame.sort:GetScript("OnClick")(ns.UI.frame.sort)
+    assert.equal(0, sorted)
+    H.combat = false
+    ns.UI.frame:GetScript("OnMouseUp")(ns.UI.frame)
+    assert.equal(1, picked) -- out of combat, it works as before
+    ns.UI.frame.sort:GetScript("OnClick")(ns.UI.frame.sort)
+    assert.equal(1, sorted)
+  end)
+
   it("puts usable quest items right after the locked items", function()
     local ns = setup({ charDB = { locked = { [2] = true } } })
     H.bags[0].items[3] = H.info(7)

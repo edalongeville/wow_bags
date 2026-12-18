@@ -127,6 +127,8 @@ function M.load(opts)
     if M.cursorSpell then return "spell", M.cursorSpell end
   end
   _G.ClearCursor = function() M.cursor = nil end
+  M.combat = false
+  _G.InCombatLockdown = function() return M.combat end
   _G.UIErrorsFrame = { AddMessage = function(_, msg) M.errors[#M.errors + 1] = msg end }
   _G.hooksecurefunc = function(a, b, c)
     local t, name, fn = _G, a, b
