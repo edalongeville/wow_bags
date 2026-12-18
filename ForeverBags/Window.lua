@@ -125,6 +125,13 @@ local function CreateTabs(f)
       end
       UI:SetTab(tab)
     end)
+    if tab == "keyring" then
+      b.keyIcon = b:CreateTexture(nil, "ARTWORK")
+      b.keyIcon:SetSize(14, 14)
+      b.keyIcon:SetPoint("CENTER", 0, 1)
+      b.keyIcon:SetTexture(ns.TEX.KEYRING)
+      ns.Tooltip(b, function() return b.tooltipTitle or "" end, nil, "ANCHOR_BOTTOM")
+    end
     b.tab = tab
     f.tabs[i] = b
   end
@@ -242,9 +249,8 @@ local function CreateMoneyBar(f)
   f.money = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   f.money:SetPoint("RIGHT", -8, 0)
 
-  -- zoom: one magnifier (the search field's, a plain icon) followed by a - and a + button,
-  -- left of the money. One column more or less per click. The buttons use the game's square
-  -- minus / plus textures (clearly visible); the magnifier falls back to nothing without its atlas.
+  -- zoom: a - and a + button left of the money, one column more or less per click. They use the
+  -- game's square minus / plus textures (clearly visible).
   local function Zoom(texUp, texDown, delta, title)
     local b = CreateFrame("Button", nil, bar)
     b:SetSize(16, 16)
@@ -259,19 +265,10 @@ local function CreateMoneyBar(f)
   f.zoomIn:SetPoint("RIGHT", f.money, "LEFT", -10, 0)
   f.zoomOut = Zoom(TEX.MINUS, TEX.MINUS_DOWN, -1, L["Smaller slots"])
   f.zoomOut:SetPoint("RIGHT", f.zoomIn, "LEFT", -2, 0)
-  f.zoomIcon = bar:CreateTexture(nil, "ARTWORK")
-  f.zoomIcon:SetSize(16, 16)
-  f.zoomIcon:SetPoint("RIGHT", f.zoomOut, "LEFT", -3, 0)
-  if not (f.zoomIcon.SetAtlas and ns.Try(function()
-    f.zoomIcon:SetAtlas("common-search-magnifyingglass")
-    return f.zoomIcon:GetAtlas() ~= nil
-  end)) then
-    f.zoomIcon:Hide()
-  end
 
   f.free = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   f.free:SetPoint("LEFT", 8, 0)
-  f.free:SetPoint("RIGHT", f.zoomIcon, "LEFT", -8, 0) -- a long message ends with "…"
+  f.free:SetPoint("RIGHT", f.zoomOut, "LEFT", -8, 0) -- a long message ends with "…"
   f.free:SetJustifyH("LEFT")
   f.free:SetWordWrap(false)
 end

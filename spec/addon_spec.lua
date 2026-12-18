@@ -8,6 +8,7 @@ local ITEMS = {
   [4] = { classID = 7, quality = 1, name = "Peacebloom" },
   [5] = { classID = 15, quality = 1, name = "Not cached", uncached = true },
   [7] = { classID = 12, quality = 1, name = "Usable quest thing", spell = "Use it" },
+  [8] = { classID = 13, quality = 1, name = "Skeleton Key" },
 }
 
 local function setup(opts)
@@ -19,6 +20,7 @@ local function setup(opts)
     combined = opts.combined,
     reagentBag = opts.reagentBag,
     bags = {
+      [-2] = opts.keyring and { size = 4, family = 9, items = { [1] = H.info(8) } } or nil,
       [0] = { size = 4, items = { [1] = H.info(1), [2] = H.info(2, { isBound = true }), [4] = H.info(3) } },
       [1] = { size = 3, family = 32, name = "Herb Bag", items = { [2] = H.info(4) } },
       [5] = opts.reagentBag and { size = 4, family = 0, name = "Sac de composants", items = { [1] = H.info(4) } } or nil,
@@ -425,6 +427,34 @@ describe("ForeverBags", function()
     assert.equal("Locked (1)", ns.Categories.Title(ns.UI:ShownCategories()[1]))
   end)
 
+  it("has a keyring tab, an icon only, when the client has a keyring", function()
+    local ns = setup({ keyring = true })
+    ToggleAllBags(); H.runTimers()
+    local tabs = ns.UI.frame.tabs
+    assert.equal(4, #tabs)
+    assert.is_true(tabs[4]:IsShown())
+    assert.equal(ns.TEX.KEYRING, tabs[4].keyIcon._texture)
+    assert.equal("Keyring (1)", tabs[4].tooltipTitle)
+    -- its items and free slots are in one category of their own, not in the bags tab or the count
+    assert.same({ "quest", "gear_bound", "materials", "keyring", "trash", "bag:Herb Bag", "empty" }, keys(ns))
+    assert.matches("Free: 3/7", ns.UI.frame.free:GetText(), 1, true)
+    tabs[4]:GetScript("OnClick")(tabs[4])
+    assert.same({ "keyring" }, (function()
+      local k = {}
+      for i, c in ipairs(ns.UI:ShownCategories()) do k[i] = c.key end
+      return k
+    end)())
+    assert.equal("Keyring (4)", ns.Categories.Title(ns.UI:ShownCategories()[1]))
+    assert.equal("keyring", ForeverBagsCharDB.tab)
+  end)
+
+  it("hides the keyring tab, and falls back to the bags tab, without a keyring", function()
+    local ns = setup({ charDB = { tab = "keyring" } })
+    ToggleAllBags(); H.runTimers()
+    assert.is_false(ns.UI.frame.tabs[4]:IsShown())
+    assert.equal("bags", ns.UI:Tab())
+  end)
+
   it("puts the tabs above the frame's title bar art", function()
     local ns = setup()
     -- the template's border and title bar sit in child frames above the window
@@ -498,7 +528,7 @@ describe("ForeverBags", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()
     local f = ns.UI.frame
-    assert.equal("common-search-magnifyingglass", f.zoomIcon:GetAtlas())
+    assert.is_nil(f.zoomIcon)
     local cols = ns.Layout.Grid(ns.UI.gridWidth, ForeverBagsDB.settings.slotSize, 2)
     f.zoomIn:GetScript("OnClick")(f.zoomIn)
     assert.equal(cols - 1, (ns.Layout.Grid(ns.UI.gridWidth, ForeverBagsDB.settings.slotSize, 2)))

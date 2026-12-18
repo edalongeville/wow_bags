@@ -17,7 +17,7 @@ C.CLASS = CLASS
 -- special bags (free slots only) and the empty slots of the normal bags, always last.
 C.ORDER = {
   "locked", "locked_materials", "locked_quests", "quest_usable", "quest_start", "quest",
-  "gear_bound", "gear_tradable", "consumables", "materials", "ammo", "other",
+  "gear_bound", "gear_tradable", "consumables", "materials", "ammo", "other", "keyring",
 }
 
 C.TITLES = {
@@ -35,14 +35,16 @@ C.TITLES = {
   other = L["Other"],
   trash = L["Trash"],
   empty = L["Empty slots"],
+  keyring = L["Keyring"],
 }
 
 -- Tabs (fixed): quest items, materials (with the special bags' free slots), and everything else.
 -- Locked items go to the tab of their own category, in a Locked category shown first there.
-C.TABS = { "bags", "materials", "quests" }
+C.TABS = { "bags", "materials", "quests", "keyring" }
 local TAB_OF = {
   quest_usable = "quests", quest_start = "quests", quest = "quests", locked_quests = "quests",
   materials = "materials", locked_materials = "materials",
+  keyring = "keyring",
 }
 function C.TabOf(cat)
   if cat.special then return "materials" end
@@ -110,9 +112,11 @@ end
 -- Categories without a slot are left out, a full special bag's included.
 -- `value` is the trash's total sell price.
 function C.Build(bags, slots)
-  local special, specialOf = {}, {}
+  local special, specialOf, keyBag = {}, {}, nil
   for _, b in ipairs(bags) do
-    if (b.family or 0) ~= 0 then
+    if b.keyring then
+      keyBag = b.bag -- the keyring is its own category: its items and its free slots
+    elseif (b.family or 0) ~= 0 then
       local name = b.name or L["Special bag"]
       local key = "bag:" .. name
       local g = specialOf[key]
@@ -137,7 +141,9 @@ function C.Build(bags, slots)
   end
 
   for _, rec in ipairs(slots) do
-    if rec.item then
+    if rec.bag == keyBag then
+      add("keyring", C.TITLES.keyring, rec)
+    elseif rec.item then
       local key = C.Classify(rec.item)
       add(key, C.TITLES[key], rec)
     elseif specialOf[rec.bag] then
