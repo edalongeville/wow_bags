@@ -201,6 +201,26 @@ describe("ForeverBags", function()
     assert.is_false(sword.shield:IsShown())
   end)
 
+  it("covers the game's sell-all-junk button while a locked grey item is carried", function()
+    local ns = setup()
+    _G.MerchantFrame = H.newFrame("Frame", "MerchantFrame")
+    _G.MerchantSellAllJunkButton = H.newFrame("Button", "MerchantSellAllJunkButton")
+    H.fire("MERCHANT_SHOW"); H.runTimers()
+    assert.is_false(ns.JunkGuardShown()) -- the grey item is not locked
+    ns.ToggleLock(2) -- a locked green sword: not junk
+    assert.is_false(ns.JunkGuardShown())
+    ns.ToggleLock(1) -- the grey shirt
+    assert.is_true(ns.JunkGuardShown())
+    local cover
+    for _, f in ipairs(H.frames) do if f._parent == MerchantSellAllJunkButton then cover = f end end
+    cover:GetScript("OnClick")(cover)
+    assert.matches("locked grey item", H.errors[1], 1, true)
+    H.bags[0].items[1] = nil -- sold by hand / moved away
+    H.fire("BAG_UPDATE", 0)
+    assert.is_false(ns.JunkGuardShown())
+    _G.MerchantSellAllJunkButton = nil
+  end)
+
   it("shows money with coin icons", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()

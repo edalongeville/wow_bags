@@ -7,6 +7,9 @@ ns.L = L
 local base = {
   ["Bags"] = "Bags",
   ["Locked"] = "Locked",
+  ["Sell all junk is blocked"] = "Sell all junk is blocked",
+  ["SELL_JUNK_BLOCKED"] = "You carry a locked grey item (%s): selling all junk would sell it too. "
+    .. "Unlock it, or sell the other grey items one by one.",
   ["Lock items"] = "Lock items",
   ["LOCK_HELP"] = "Click the lock, then click items to lock or unlock them. Locked items cannot be sold, "
     .. "traded, mailed or auctioned until unlocked. Click the lock again to finish.",
@@ -36,6 +39,9 @@ local base = {
 local frFR = {
   ["Bags"] = "Sacs",
   ["Locked"] = "Verrouillés",
+  ["Sell all junk is blocked"] = "Vente de la camelote bloquée",
+  ["SELL_JUNK_BLOCKED"] = "Vous portez un objet gris verrouillé (%s) : tout vendre le vendrait aussi. "
+    .. "Déverrouillez-le, ou vendez les autres objets gris un par un.",
   ["Lock items"] = "Verrouiller des objets",
   ["LOCK_HELP"] = "Cliquez sur le cadenas, puis sur des objets pour les verrouiller ou les déverrouiller. Un objet "
     .. "verrouillé ne peut être ni vendu, ni échangé, ni envoyé par courrier, ni mis aux enchères. "
