@@ -168,7 +168,7 @@ describe("ForeverBags", function()
     local sword = buttonOf(0, 2)
     assert.is_false(sword.shield:IsShown())
     ns.UI:SetLockMode(true)
-    assert.equal("Lock mode", ns.UI.titleText)
+    assert.matches("Lock mode", ns.UI.frame.free:GetText(), 1, true) -- said in the bottom bar
     assert.is_true(sword.shield:IsShown())
     assert.is_true(ns.UI:Frozen())
     sword.shield:GetScript("OnClick")(sword.shield)

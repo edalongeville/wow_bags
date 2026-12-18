@@ -13,6 +13,7 @@ local TITLE_H = 66       -- title bar + search row, above the items
 local FOOTER_H = 34      -- money bar, below the items
 local SEARCH_Y = -36     -- search row, from the top
 local PORTRAIT_W = 58    -- room taken by the portrait at the top left
+local TAB_H = 18         -- tabs in the title bar
 local SCROLLBAR_W = 22   -- room taken by the scroll bar, when there is one
 local BASE = 37          -- an item button's natural size; other sizes are made by scaling
 local MIN_W, MIN_H = 200, 160
@@ -438,7 +439,7 @@ function UI:Create()
   elseif f.portrait and SetPortraitToTexture then
     ns.Try(SetPortraitToTexture, f.portrait, "Interface\\Buttons\\Button-Backpack-Up")
   end
-  self:SetTitle(L["Bags"])
+  self:SetTitle("") -- the title bar holds the tabs
   if type(f.Bg) == "table" and f.Bg.SetAlpha then f.Bg:SetAlpha(0.9) end
   self:CopyDefaultLook()
 
@@ -552,23 +553,25 @@ function UI:Create()
   bar:SetHeight(FOOTER_H - 10)
   f.moneyBar = bar
 
-  -- tabs under the window's bottom edge, like the game's windows: Bags, Quests, Materials
+  -- tabs in the title bar, right of the portrait: text tabs, the open one in gold and underlined
   f.tabs = {}
   for i, tab in ipairs(Categories.TABS) do
-    local b
-    for _, t in ipairs({ "PanelTabButtonTemplate", "CharacterFrameTabButtonTemplate" }) do
-      local created, made = pcall(CreateFrame, "Button", "ForeverBagsFrameTab" .. i, f, t)
-      if created and made then b = made break end
-    end
-    if not b then
-      b = CreateFrame("Button", "ForeverBagsFrameTab" .. i, f, "UIPanelButtonTemplate")
-      b:SetSize(100, 22)
-    end
-    b:SetID(i)
+    local b = CreateFrame("Button", "ForeverBagsFrameTab" .. i, f)
+    b:SetHeight(TAB_H)
+    b:SetNormalFontObject("GameFontNormalSmall")
+    b:SetHighlightFontObject("GameFontHighlightSmall")
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.bg:SetColorTexture(1, 0.82, 0, 0.12)
+    b.line = b:CreateTexture(nil, "ARTWORK")
+    b.line:SetColorTexture(1, 0.82, 0, 0.9)
+    b.line:SetHeight(2)
+    b.line:SetPoint("BOTTOMLEFT")
+    b.line:SetPoint("BOTTOMRIGHT")
     if i == 1 then
-      b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", PORTRAIT_W + 4, -2)
     else
-      b:SetPoint("TOPLEFT", f.tabs[i - 1], "TOPRIGHT", -14, 0)
+      b:SetPoint("LEFT", f.tabs[i - 1], "RIGHT", 2, 0)
     end
     b:SetScript("OnClick", function()
       if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then
@@ -579,11 +582,13 @@ function UI:Create()
     b.tab = tab
     f.tabs[i] = b
   end
-  f.numTabs = #f.tabs
-  f.free = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  f.free:SetPoint("LEFT", 8, 0)
   f.money = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   f.money:SetPoint("RIGHT", -8, 0)
+  f.free = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  f.free:SetPoint("LEFT", 8, 0)
+  f.free:SetPoint("RIGHT", f.money, "LEFT", -8, 0) -- a long message ends with "…"
+  f.free:SetJustifyH("LEFT")
+  f.free:SetWordWrap(false)
 
   local grip = CreateFrame("Button", nil, f)
   grip:SetSize(16, 16)
@@ -685,7 +690,7 @@ function UI:SetLockMode(on)
   self.lockMode = on
   local f = self.frame
   f.lock:SetNormalTexture(on and LOCK_ON or LOCK_OFF)
-  self:SetTitle(on and L["Lock mode"] or L["Bags"])
+  self:UpdateFooter() -- the bottom bar says lock mode is on
   if on then self:SetBorderColor(LOCK_RED[1], LOCK_RED[2], LOCK_RED[3]) else self:SetBorderColor() end
   if not on and self.pendingRebuild and f:IsShown() then
     -- leaving lock mode is the player's own click: sort the newly locked items in at once
@@ -768,13 +773,15 @@ function UI:UpdateTabs()
     local b = f.tabs[i]
     local n = self.cats and Categories.TabCount(self.cats, tab) or 0
     b:SetText(string.format("%s (%d)", L[TAB_TITLES[tab]], n))
-    if PanelTemplates_TabResize then ns.Try(PanelTemplates_TabResize, b, 0) end
-    if tab == current then
-      if PanelTemplates_SelectTab then ns.Try(PanelTemplates_SelectTab, b) end
-    elseif PanelTemplates_DeselectTab then
-      ns.Try(PanelTemplates_DeselectTab, b)
+    b:SetWidth((b.GetTextWidth and b:GetTextWidth() or 60) + 16)
+    local selected = tab == current
+    b.selected = selected or nil
+    b.bg:SetShown(selected)
+    b.line:SetShown(selected)
+    local fs = b.GetFontString and b:GetFontString()
+    if fs and fs.SetTextColor then
+      if selected then fs:SetTextColor(1, 0.82, 0) else fs:SetTextColor(0.65, 0.65, 0.65) end
     end
-    b.selected = tab == current or nil
   end
 end
 
@@ -887,7 +894,9 @@ function UI:UpdateFooter()
     total = total + bag.size
     free = free + (ns.Try(ns.Container("GetContainerNumFreeSlots"), bag.bag) or 0)
   end
-  if ns.HoldingItem() then
+  if self.lockMode then
+    f.free:SetText("|cffff3333" .. L["Lock mode: click items to lock or unlock them."] .. "|r")
+  elseif ns.HoldingItem() then
     f.free:SetText("|cff33ff99" .. L["Click to put it in a free slot"] .. "|r")
   else
     f.free:SetText(L["Free: %d/%d"]:format(free, total))
