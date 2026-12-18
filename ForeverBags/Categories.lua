@@ -13,8 +13,8 @@ local CLASS = {
 }
 C.CLASS = CLASS
 
--- Item categories, in display order. Then the trash, the special bags (free slots only) and the
--- empty slots of the normal bags, always last.
+-- Item categories, in display order (each tab shows its own, in this order). Then the trash, the
+-- special bags (free slots only) and the empty slots of the normal bags, always last.
 C.ORDER = {
   "locked", "locked_materials", "locked_quests", "quest_usable", "quest_start", "quest",
   "gear_bound", "gear_tradable", "consumables", "materials", "ammo", "other",
@@ -37,10 +37,22 @@ C.TITLES = {
   empty = L["Empty slots"],
 }
 
--- The category of an item of a normal bag. First match wins:
--- locked > usable quest item (has a "Use:" effect) > quest starter (starts a quest not taken yet)
--- > quest > trash (grey, gear included) > ammo
--- > gear > materials > consumables > other.
+-- Tabs (fixed): quest items, materials (with the special bags' free slots), and everything else.
+-- Locked items go to the tab of their own category, in a Locked category shown first there.
+C.TABS = { "bags", "materials", "quests" }
+local TAB_OF = {
+  quest_usable = "quests", quest_start = "quests", quest = "quests", locked_quests = "quests",
+  materials = "materials", locked_materials = "materials",
+}
+function C.TabOf(cat)
+  if cat.special then return "materials" end
+  return TAB_OF[cat.key] or "bags"
+end
+
+-- The category of an item, whatever bag it is in. First match wins:
+-- locked (in the Locked category of the tab its own category belongs to) > usable quest item (has
+-- a "Use:" effect) > quest starter (starts a quest not taken yet) > quest > trash (grey, gear
+-- included) > ammo > gear > materials > consumables > other.
 -- ignoreLock: the category the item would have if it were not locked.
 function C.Classify(item, ignoreLock)
   local class = item.classID
@@ -156,18 +168,6 @@ function C.Build(bags, slots)
   end
   emit(groups.empty)
   return out
-end
-
--- Tabs (fixed): quest items, materials (with the special bags' free slots), and everything else.
--- Locked items go to the tab of their own category, in a Locked category shown first there.
-C.TABS = { "bags", "materials", "quests" }
-local TAB_OF = {
-  quest_usable = "quests", quest_start = "quests", quest = "quests", locked_quests = "quests",
-  materials = "materials", locked_materials = "materials",
-}
-function C.TabOf(cat)
-  if cat.special then return "materials" end
-  return TAB_OF[cat.key] or "bags"
 end
 
 -- The categories of one tab, in display order.

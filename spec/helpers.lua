@@ -2,6 +2,15 @@
 local M = {}
 
 local FrameMethods = {}
+M.noop = function() end
+M.NOOP = {}
+for _, name in ipairs({
+  "EnableMouse", "RegisterForClicks", "RegisterForDrag", "SetAllPoints", "SetAutoFocus", "SetClampedToScreen",
+  "SetColorTexture", "SetEnabled", "SetFrameStrata", "SetHighlightFontObject", "SetHighlightTexture",
+  "SetJustifyH", "SetMovable", "SetNormalFontObject", "SetNormalTexture", "SetPushedTexture", "SetResizable",
+  "SetScrollChild", "SetToplevel", "SetWordWrap", "SetTextColor", "StopMovingOrSizing", "StartSizing",
+  "ClearFocus", "SetDrawLayer",
+}) do M.NOOP[name] = true end
 local function newFrame(kind, name, parent)
   local f = {
     _kind = kind, _name = name, _parent = parent, _scripts = {}, _shown = true, _width = 0, _height = 0,
@@ -11,8 +20,9 @@ local function newFrame(kind, name, parent)
     __index = function(_, k)
       local m = FrameMethods[k]
       if m then return m end
-      -- any other widget method (capitalised, like the game's) is a no-op
-      if type(k) == "string" and k:match("^%u") then return function() end end
+      -- real widget methods whose effect the specs do not look at; anything else is missing,
+      -- like on a plain frame of the game (a template's parts are added by CreateFrame below)
+      if M.NOOP[k] then return M.noop end
     end,
   })
   if name then _G[name] = f end
@@ -60,6 +70,18 @@ function FrameMethods.SetPoint(self, ...) self._points[#self._points + 1] = { ..
 function FrameMethods.ClearAllPoints(self) self._points = {} end
 function FrameMethods.GetPoint(self) local p = self._points[1]; if p then return p[1], p[2], p[3], p[4], p[5] end end
 function FrameMethods.SetText(self, t) self._text = t end
+function FrameMethods.GetTextWidth(self) return #(self._text or "") * 6 end
+function FrameMethods.GetFontString(self)
+  self._fontString = self._fontString or newFrame("FontString", nil, self)
+  return self._fontString
+end
+function FrameMethods.GetNormalTexture(self)
+  self._normal = self._normal or newFrame("Texture", nil, self)
+  return self._normal
+end
+function FrameMethods.SetVertexColor(self, r, g, b) self._color = { r, g, b } end
+function FrameMethods.GetVertexColor(self) local c = self._color or { 1, 1, 1 } return c[1], c[2], c[3] end
+function FrameMethods.GetRegions(self) return unpack(self._regions or {}) end
 function FrameMethods.GetText(self) return self._text end
 function FrameMethods.SetTexture(self, t) self._texture = t end
 function FrameMethods.SetAlpha(self, a) self._alpha = a end
@@ -75,7 +97,7 @@ function FrameMethods.StartMoving() end
 -- bags: { [bag] = { size = n, family = 0, name = "...", items = { [slot] = info table } } }
 function M.load(opts)
   opts = opts or {}
-  M.frames, M.events, M.timers, M.printed, M.errors, M.cursor = {}, {}, {}, {}, {}, nil
+  M.frames, M.events, M.timers, M.printed, M.errors, M.cursor, M.cursorSpell = {}, {}, {}, {}, {}, nil, nil
   local bags = opts.bags or {}
   M.bags = bags
 
@@ -98,7 +120,10 @@ function M.load(opts)
   M.now = 100
   _G.GetTime = function() return M.now end
   _G.GetCoinTextureString = function(c) return c .. "c" end
-  _G.GetCursorInfo = function() if M.cursor then return "item", M.cursor, "[locked thing]" end end
+  _G.GetCursorInfo = function()
+    if M.cursor then return "item", M.cursor, "[locked thing]" end
+    if M.cursorSpell then return "spell", M.cursorSpell end
+  end
   _G.ClearCursor = function() M.cursor = nil end
   _G.UIErrorsFrame = { AddMessage = function(_, msg) M.errors[#M.errors + 1] = msg end }
   _G.hooksecurefunc = function(a, b, c)
@@ -119,6 +144,17 @@ function M.load(opts)
     if template == "ContainerFrameItemButtonTemplate" then
       f.NewItemTexture = newFrame("Texture", nil, f) -- shown, like a glowing new item
       f.newitemglowAnim = { playing = true, Stop = function(a) a.playing = false end }
+      f.icon = newFrame("Texture", nil, f)
+      f.SetMatchesSearch = function(b, matches) b._matches = matches end
+    end
+    if template == "PortraitFrameTemplate" then
+      -- the outline (two pieces, in the template's own colour), background, title and portrait
+      f.NineSlice = newFrame("Frame", nil, f)
+      f.NineSlice._regions = { newFrame("Texture", nil, f.NineSlice), newFrame("Texture", nil, f.NineSlice) }
+      for _, piece in ipairs(f.NineSlice._regions) do piece._color = { 0.8, 0.7, 0.5 } end
+      f.Bg = newFrame("Texture", nil, f)
+      f.SetTitle = function(frame, t) frame._title = t end
+      f.SetPortraitToAsset = function(frame, t) frame._portrait = t end
     end
     if template == "UIPanelScrollFrameTemplate" then f.ScrollBar = newFrame("Slider", nil, f) end
     return f

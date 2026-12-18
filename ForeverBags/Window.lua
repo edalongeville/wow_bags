@@ -1,0 +1,372 @@
+-- The window's frame and widgets: the default bags' look (portrait frame, outline and background
+-- copied from the default bag window), tabs in the title bar, the search row (lock, search
+-- field, +/-, sort), the scrolling content area, the money bar, the resize grip. What they show
+-- and do is in View.lua.
+local _, ns = ...
+local L, UI, K, TEX = ns.L, ns.UI, ns.K, ns.TEX
+local Categories = ns.Categories
+
+------------------------------------------------------------------------------------------------
+-- Look: the game's portrait frame, then the default bag window's outline and background copied
+-- onto it, so it looks like the default bags whatever Forever draws them with. Falls back to a
+-- plain dark frame. `UI.look` says what was used (/fbags dump).
+
+local function NewWindow()
+  for _, template in ipairs({ "PortraitFrameTemplate", "ButtonFrameTemplate" }) do
+    local ok, f = pcall(CreateFrame, "Frame", "ForeverBagsFrame", UIParent, template)
+    if ok and f then return f, template end
+  end
+  local f = CreateFrame("Frame", "ForeverBagsFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  if f.SetBackdrop then
+    f:SetBackdrop({
+      bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+      tile = true, tileSize = 16, edgeSize = 16,
+      insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+    f:SetBackdropColor(0.1, 0.07, 0.04, 0.9)
+    f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+  end
+  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", 2, 2)
+  return f, "backdrop"
+end
+
+local function CopyTexture(from, to)
+  if type(from) ~= "table" or type(to) ~= "table" or not from.GetObjectType then return false end
+  local atlas = from.GetAtlas and from:GetAtlas()
+  if atlas and to.SetAtlas then
+    to:SetAtlas(atlas)
+  elseif from.GetTexture and from:GetTexture() then
+    to:SetTexture(from:GetTexture())
+  else
+    return false
+  end
+  if from.GetVertexColor then to:SetVertexColor(from:GetVertexColor()) end
+  if from.GetAlpha then to:SetAlpha(from:GetAlpha()) end
+  return true
+end
+
+local function CopyDefaultLook(f, look)
+  local src = _G.ContainerFrameCombinedBags or _G.ContainerFrame1
+  if type(src) ~= "table" then return end
+  local layout = type(src.NineSlice) == "table" and src.NineSlice.layoutType
+  if layout and type(f.NineSlice) == "table" and NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
+    if ns.Try(function() NineSliceUtil.ApplyLayoutByName(f.NineSlice, layout) return true end) then
+      look.layout = layout
+    end
+  end
+  for _, key in ipairs({ "Bg", "Background" }) do
+    if CopyTexture(src[key], f.Bg) then
+      look.background = key
+      break
+    end
+  end
+end
+
+-- The outline's pieces (NineSlice), or nil for the plain frame.
+local function OutlinePieces(f)
+  if type(f.NineSlice) ~= "table" or not f.NineSlice.GetRegions then return nil end
+  return { f.NineSlice:GetRegions() }
+end
+
+-- Lock mode colours the outline red; no colour = the outline's own colour back.
+function UI:SetOutlineColor(r, g, b)
+  local f = self.frame
+  local pieces = OutlinePieces(f)
+  if pieces then
+    if not self.outlineColor then -- the outline's own colour, read once before changing it
+      local first = pieces[1]
+      self.outlineColor = first and first.GetVertexColor and { first:GetVertexColor() } or { 1, 1, 1 }
+    end
+    local c = r and { r, g, b } or self.outlineColor
+    for _, piece in ipairs(pieces) do
+      if piece.SetVertexColor then piece:SetVertexColor(c[1], c[2], c[3]) end
+    end
+  elseif f.SetBackdropBorderColor then
+    f:SetBackdropBorderColor(r or 0.6, g or 0.6, b or 0.6, 1)
+  end
+end
+
+------------------------------------------------------------------------------------------------
+-- Widgets
+
+local function IconButton(parent, w, h)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(w, h)
+  b:SetHighlightTexture(TEX.HIGHLIGHT, "ADD")
+  return b
+end
+
+-- Tabs in the title bar, right of the portrait: text tabs, the open one in gold and underlined.
+local function CreateTabs(f)
+  f.tabs = {}
+  for i, tab in ipairs(Categories.TABS) do
+    local b = CreateFrame("Button", "ForeverBagsFrameTab" .. i, f)
+    b:SetHeight(K.TAB_H)
+    b:SetNormalFontObject("GameFontNormalSmall")
+    b:SetHighlightFontObject("GameFontHighlightSmall")
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.bg:SetColorTexture(K.GOLD[1], K.GOLD[2], K.GOLD[3], 0.12)
+    b.line = b:CreateTexture(nil, "ARTWORK")
+    b.line:SetColorTexture(K.GOLD[1], K.GOLD[2], K.GOLD[3], 0.9)
+    b.line:SetHeight(2)
+    b.line:SetPoint("BOTTOMLEFT")
+    b.line:SetPoint("BOTTOMRIGHT")
+    if i == 1 then
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", K.PORTRAIT_W + 4, -3)
+    else
+      b:SetPoint("LEFT", f.tabs[i - 1], "RIGHT", 2, 0)
+    end
+    b:SetScript("OnClick", function()
+      if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then
+        ns.Try(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB)
+      end
+      UI:SetTab(tab)
+    end)
+    b.tab = tab
+    f.tabs[i] = b
+  end
+end
+
+-- Search row, right of the portrait: lock | search field | +/- | sort (like the default bags).
+local function CreateSearchRow(f, look)
+  local lock = IconButton(f, K.LOCK_BUTTON, K.LOCK_BUTTON)
+  lock:SetPoint("TOPLEFT", K.PORTRAIT_W, K.SEARCH_Y + 6)
+  lock:SetNormalTexture(TEX.LOCK_OFF)
+  lock:SetScript("OnClick", function() UI:SetLockMode(not UI.lockMode) end)
+  ns.Tooltip(lock, L["Lock items"], L["LOCK_HELP"])
+  f.lock = lock
+
+  -- the game's bag cleanup; no button when the client has none
+  local sort = IconButton(f, 26, 26)
+  sort:SetPoint("TOPRIGHT", -K.PAD, K.SEARCH_Y + 4)
+  local atlasOK = sort.SetNormalAtlas and ns.Try(function()
+    sort:SetNormalAtlas("bags-button-autosort-up")
+    sort:SetPushedAtlas("bags-button-autosort-down")
+    return sort:GetNormalTexture() ~= nil
+  end)
+  if not atlasOK then sort:SetNormalTexture(TEX.BROOM) end
+  sort:SetScript("OnClick", function() ns.SortBags() end)
+  ns.Tooltip(sort, L["Sort bags"], L["SORT_HELP"])
+  sort:SetShown(ns.CanSort())
+  f.sort = sort
+
+  local fold = IconButton(f, 18, 18)
+  fold:SetPoint("RIGHT", sort:IsShown() and sort or f, sort:IsShown() and "LEFT" or "RIGHT", -6, 0)
+  fold:SetNormalTexture(TEX.MINUS)
+  fold:SetScript("OnClick", function() UI:ToggleAll() end)
+  ns.Tooltip(fold, function() return UI:AnyExpanded() and L["Collapse all"] or L["Expand all"] end)
+  f.fold = fold
+
+  local box
+  for _, t in ipairs({ "BagSearchBoxTemplate", "SearchBoxTemplate", "InputBoxTemplate" }) do
+    local ok, b = pcall(CreateFrame, "EditBox", "ForeverBagsSearchBox", f, t)
+    if ok and b then
+      box = b
+      look.search = t
+      break
+    end
+  end
+  box:SetHeight(20)
+  box:SetAutoFocus(false)
+  box:SetPoint("TOPLEFT", lock, "TOPRIGHT", 6, -4)
+  box:SetPoint("RIGHT", fold, "LEFT", -8, 0)
+  -- the game's search, set here whatever the template does (setting it twice is harmless)
+  box:HookScript("OnTextChanged", function(eb)
+    if C_Container and C_Container.SetItemSearch then
+      ns.Try(C_Container.SetItemSearch, eb:GetText() or "")
+    end
+    UI:Relayout() -- show only the results (again when the game has marked the matches)
+  end)
+  box:HookScript("OnEscapePressed", function(eb) eb:ClearFocus() end)
+  UI.searchBox = box
+end
+
+-- The scrolling content area. With an item on the cursor, a click or a drag release on an empty
+-- part of the window puts it in the first free slot (drop anywhere): the content area takes the
+-- mouse for that, and passes window drags on to the window.
+local function CreateContent(f)
+  local scroll = CreateFrame("ScrollFrame", "ForeverBagsScroll", f, "UIPanelScrollFrameTemplate")
+  scroll.scrollBarHideable = 1
+  scroll:SetPoint("TOPLEFT", K.PAD, -K.TITLE_H)
+  scroll:SetPoint("BOTTOMRIGHT", -K.PAD, K.FOOTER_H)
+  UI.scroll = scroll
+  UI.scrollBar = scroll.ScrollBar or _G.ForeverBagsScrollScrollBar
+
+  local child = CreateFrame("Frame", nil, scroll)
+  child:SetSize(1, 1)
+  scroll:SetScrollChild(child)
+  UI.child = child
+
+  local function Drop() ns.PlaceCursorItem() end
+  for _, area in ipairs({ f, child }) do
+    area:EnableMouse(true)
+    area:HookScript("OnMouseUp", Drop)
+    area:SetScript("OnReceiveDrag", Drop)
+  end
+  child:RegisterForDrag("LeftButton")
+  child:SetScript("OnDragStart", function() f:StartMoving() end)
+  child:SetScript("OnDragStop", function()
+    f:StopMovingOrSizing()
+    UI:SaveGeometry()
+  end)
+end
+
+-- Money bar at the bottom, in its own inset like the default bags: free slots (or the lock-mode
+-- and drop messages) on the left, money on the right.
+local function CreateMoneyBar(f)
+  local ok, bar = pcall(CreateFrame, "Frame", nil, f, "InsetFrameTemplate3")
+  if not ok or not bar then
+    bar = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    if bar.SetBackdrop then
+      bar:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", tile = true, tileSize = 16 })
+      bar:SetBackdropColor(0, 0, 0, 0.5)
+    end
+  end
+  bar:SetPoint("BOTTOMLEFT", K.PAD, 6)
+  bar:SetPoint("BOTTOMRIGHT", -K.PAD - 14, 6)
+  bar:SetHeight(K.FOOTER_H - 10)
+  f.moneyBar = bar
+  f.money = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  f.money:SetPoint("RIGHT", -8, 0)
+  f.free = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  f.free:SetPoint("LEFT", 8, 0)
+  f.free:SetPoint("RIGHT", f.money, "LEFT", -8, 0) -- a long message ends with "…"
+  f.free:SetJustifyH("LEFT")
+  f.free:SetWordWrap(false)
+end
+
+local function CreateGrip(f)
+  local grip = CreateFrame("Button", nil, f)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", -2, 2)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
+  grip:SetScript("OnMouseUp", function()
+    f:StopMovingOrSizing()
+    UI:SaveGeometry()
+  end)
+end
+
+------------------------------------------------------------------------------------------------
+
+function UI:Create()
+  local f, template = NewWindow()
+  self.frame = f
+  self.look = { template = template }
+  f:SetFrameStrata("MEDIUM")
+  f:SetToplevel(true)
+  f:SetClampedToScreen(true)
+  f:SetMovable(true)
+  f:SetResizable(true)
+  f:EnableMouse(true)
+  if f.SetResizeBounds then
+    f:SetResizeBounds(K.MIN_W, K.MIN_H)
+  elseif f.SetMinResize then
+    f:SetMinResize(K.MIN_W, K.MIN_H)
+  end
+
+  -- portrait: the backpack, like the default bags; no title (the title bar holds the tabs)
+  if f.SetPortraitToAsset then
+    ns.Try(f.SetPortraitToAsset, f, TEX.BACKPACK)
+  elseif f.portrait and SetPortraitToTexture then
+    ns.Try(SetPortraitToTexture, f.portrait, TEX.BACKPACK)
+  end
+  if f.SetTitle then ns.Try(f.SetTitle, f, "") end
+  if type(f.Bg) == "table" and f.Bg.SetAlpha then f.Bg:SetAlpha(0.9) end
+  CopyDefaultLook(f, self.look)
+
+  CreateTabs(f)
+  CreateSearchRow(f, self.look)
+  CreateContent(f)
+  CreateMoneyBar(f)
+  CreateGrip(f)
+  self:RaiseTabs()
+
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", function(frame)
+    frame:StopMovingOrSizing()
+    UI:SaveGeometry()
+  end)
+  f:SetScript("OnSizeChanged", function() if f:IsShown() then UI:Relayout() end end)
+  f:SetScript("OnShow", function() UI:Rebuild() end)
+  f:SetScript("OnHide", function()
+    UI:SetLockMode(false)
+    UI.pendingRebuild = false
+    -- like the default bags: closing the bags clears the "new item" marks
+    if C_NewItems and C_NewItems.ClearAll then ns.Try(C_NewItems.ClearAll) end
+    -- closed by Escape or the close button: close the game's bags too, so they stay in step
+    if ns.AnyBagOpen() and CloseAllBags then CloseAllBags() end
+  end)
+  -- deferred re-sort (see UI:Frozen): applied once nothing holds the layout still
+  local wait = 0
+  f:SetScript("OnUpdate", function(_, elapsed)
+    if not UI.pendingRebuild then return end
+    wait = wait + elapsed
+    if wait < 0.2 then return end
+    wait = 0
+    if not UI:Frozen() then UI:Rebuild() end
+  end)
+
+  if UISpecialFrames then tinsert(UISpecialFrames, "ForeverBagsFrame") end
+  self:RestoreGeometry()
+  f:Hide()
+end
+
+function UI:RestoreGeometry()
+  local f, s = self.frame, ns.db.settings
+  f:SetSize(s.width, s.height)
+  f:ClearAllPoints()
+  if s.point then
+    f:SetPoint(s.point[1], UIParent, s.point[2], s.point[3], s.point[4])
+  else
+    f:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 110)
+  end
+end
+
+function UI:SaveGeometry()
+  local f, s = self.frame, ns.db.settings
+  s.width, s.height = math.floor(f:GetWidth() + 0.5), math.floor(f:GetHeight() + 0.5)
+  local point, _, relativePoint, x, y = f:GetPoint()
+  if point then s.point = { point, relativePoint, x, y } end
+end
+
+-- The frame template draws its border and title bar (NineSlice, title container, portrait) in
+-- child frames above the window's own level: the tabs must be above them to be seen.
+function UI:RaiseTabs()
+  local f = self.frame
+  local top = f:GetFrameLevel()
+  for _, key in ipairs({ "NineSlice", "TitleContainer", "PortraitContainer", "TopTileStreaks", "Inset" }) do
+    local part = f[key]
+    if type(part) == "table" and type(part.GetFrameLevel) == "function" then
+      top = math.max(top, part:GetFrameLevel() or 0)
+    end
+  end
+  for _, b in ipairs(f.tabs or {}) do
+    b:SetFrameLevel(top + 5)
+  end
+end
+
+-- For /fbags dump.
+function UI:LookReport()
+  local f, look = self.frame, self.look or {}
+  local lines = {}
+  for i, b in ipairs(f.tabs or {}) do
+    lines[#lines + 1] = string.format("  tab %d: %s shown=%s level=%s width=%s", i, tostring(b:GetText()),
+      tostring(b:IsShown()), tostring(b:GetFrameLevel()), tostring(b:GetWidth()))
+  end
+  local levels = {}
+  for _, key in ipairs({ "NineSlice", "TitleContainer", "PortraitContainer" }) do
+    local part = f[key]
+    if type(part) == "table" and part.GetFrameLevel then levels[#levels + 1] = key .. "=" .. part:GetFrameLevel() end
+  end
+  lines[#lines + 1] = "  window level=" .. f:GetFrameLevel() .. " " .. table.concat(levels, " ")
+  lines[#lines + 1] = "ours: template=" .. tostring(look.template) .. " layout=" .. tostring(look.layout)
+    .. " background=" .. tostring(look.background) .. " search=" .. tostring(look.search)
+  return lines
+end

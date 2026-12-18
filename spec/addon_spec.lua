@@ -454,6 +454,32 @@ describe("ForeverBags", function()
     assert.same({ "quest" }, (function() local k = {} for i, c in ipairs(ns.UI:ShownCategories()) do k[i] = c.key end return k end)())
   end)
 
+  it("turns the outline red in lock mode, then back to its own colour", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    local piece = ns.UI.frame.NineSlice._regions[1]
+    ns.UI:SetLockMode(true)
+    assert.same({ 0.9, 0.1, 0.1 }, piece._color)
+    ns.UI:SetLockMode(false)
+    assert.same({ 0.8, 0.7, 0.5 }, piece._color)
+  end)
+
+  it("freezes the layout for an item on the cursor, not for a spell", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    H.cursorSpell = 133
+    assert.is_false(ns.UI:Frozen())
+    H.cursorSpell, H.cursor = nil, 2
+    assert.is_true(ns.UI:Frozen())
+  end)
+
+  it("uses the portrait frame and gives it the backpack portrait and no title", function()
+    local ns = setup()
+    assert.equal("PortraitFrameTemplate", ns.UI.look.template)
+    assert.equal("Interface\\Buttons\\Button-Backpack-Up", ns.UI.frame._portrait)
+    assert.equal("", ns.UI.frame._title)
+  end)
+
   it("shows money with coin icons", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()

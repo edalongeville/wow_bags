@@ -2,7 +2,7 @@
 ## Title: ForeverBags
 ## Notes: Replaces the default bags with one window of sorted, collapsible item categories. /fbags
 ## Notes-frFR: Remplace les sacs par défaut par une fenêtre unique, triée en catégories repliables. /fbags
-## Version: 0.11.0
+## Version: 0.11.1
 ## Author: Garzak
 ## X-License: MIT
 ## IconTexture: Interface\Buttons\Button-Backpack-Up
@@ -10,8 +10,14 @@
 ## SavedVariablesPerCharacter: ForeverBagsCharDB
 
 Locales.lua
+Util.lua
 Money.lua
 Categories.lua
 Layout.lua
+Bags.lua
+Locks.lua
+GameBags.lua
+Buttons.lua
+Window.lua
+View.lua
 Core.lua
-UI.lua
