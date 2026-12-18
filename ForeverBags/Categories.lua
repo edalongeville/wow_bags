@@ -142,7 +142,7 @@ function C.Build(bags, slots)
 
   for _, rec in ipairs(slots) do
     if rec.bag == keyBag then
-      add("keyring", C.TITLES.keyring, rec)
+      if rec.item then add("keyring", C.TITLES.keyring, rec) end -- its free slots are not shown
     elseif rec.item then
       local key = C.Classify(rec.item)
       add(key, C.TITLES[key], rec)

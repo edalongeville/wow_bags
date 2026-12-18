@@ -444,7 +444,7 @@ describe("ForeverBags", function()
       for i, c in ipairs(ns.UI:ShownCategories()) do k[i] = c.key end
       return k
     end)())
-    assert.equal("Keyring (4)", ns.Categories.Title(ns.UI:ShownCategories()[1]))
+    assert.equal("Keyring (1)", ns.Categories.Title(ns.UI:ShownCategories()[1])) -- the key only, no free slot
     assert.equal("keyring", ForeverBagsCharDB.tab)
   end)
 
