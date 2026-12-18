@@ -12,6 +12,7 @@ local ITEMS = {
 local function setup(opts)
   opts = opts or {}
   local ns = H.load({
+    charDB = opts.charDB,
     items = ITEMS,
     noItemButtonType = opts.noItemButtonType,
     combined = opts.combined,
@@ -149,6 +150,62 @@ describe("ForeverBags", function()
     local out = table.concat(H.printed, "\n")
     assert.matches("14 bag windows found", out, 1, true)
     assert.matches("ContainerFrameCombinedBags id=0 shown=false managed=true hooked=true", out, 1, true)
+  end)
+
+  local function buttonOf(bag, slot)
+    for _, f in ipairs(H.frames) do
+      if f._template == "ContainerFrameItemButtonTemplate" and f.bagID == bag and f:GetID() == slot then return f end
+    end
+  end
+
+  it("locks and unlocks items in lock mode, per character, by item ID", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    local sword = buttonOf(0, 2)
+    assert.is_false(sword.shield:IsShown())
+    ns.UI:SetLockMode(true)
+    assert.is_true(sword.shield:IsShown())
+    assert.is_true(ns.UI:Frozen())
+    sword.shield:GetScript("OnClick")(sword.shield)
+    assert.is_true(ForeverBagsCharDB.locked[2])
+    assert.is_true(sword.lockBadge:IsShown())
+    assert.same({ "quest", "gear_bound", "bag:Herb Bag", "trash", "empty" }, keys(ns)) -- no move yet
+    ns.UI:SetLockMode(false)
+    ns.UI.frame:GetScript("OnUpdate")(ns.UI.frame, 0.5)
+    assert.same({ "locked", "quest", "bag:Herb Bag", "trash", "empty" }, keys(ns))
+    assert.is_false(sword.shield:IsShown())
+    -- unlock
+    ns.UI:SetLockMode(true)
+    sword.shield:GetScript("OnClick")(sword.shield)
+    assert.is_nil(ForeverBagsCharDB.locked[2])
+    assert.is_false(sword.lockBadge:IsShown())
+  end)
+
+  it("blocks locked items while a vendor is open", function()
+    setup({ charDB = { locked = { [2] = true } } })
+    ToggleAllBags(); H.runTimers()
+    local sword = buttonOf(0, 2)
+    assert.is_false(sword.shield:IsShown())
+    _G.MerchantFrame = H.newFrame("Frame", "MerchantFrame")
+    H.fire("MERCHANT_SHOW"); H.runTimers()
+    assert.is_true(sword.shield:IsShown())
+    sword.shield:GetScript("OnClick")(sword.shield)
+    assert.matches("is locked", H.errors[1], 1, true)
+    -- picked up by any other path: put back
+    C_Container.PickupContainerItem(0, 2)
+    assert.is_nil(H.cursor)
+    C_Container.PickupContainerItem(0, 4) -- not locked
+    assert.equal(3, H.cursor)
+    MerchantFrame:Hide()
+    H.fire("MERCHANT_CLOSED"); H.runTimers()
+    assert.is_false(sword.shield:IsShown())
+  end)
+
+  it("shows money with coin icons", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    assert.matches("12|TInterface\\MoneyFrame\\UI%-GoldIcon", ns.UI.frame.money:GetText())
+    assert.matches("56|TInterface\\MoneyFrame\\UI%-CopperIcon", ns.UI.frame.money:GetText())
   end)
 
   it("handles the slash command", function()

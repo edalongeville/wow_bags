@@ -15,10 +15,11 @@ C.CLASS = CLASS
 
 -- Categories of the normal bags, in display order. Special bags come after them, then
 -- the trash and the empty slots, always last.
-C.ORDER = { "quest", "gear_bound", "gear_tradable", "consumables", "materials", "ammo", "other" }
+C.ORDER = { "locked", "quest", "gear_bound", "gear_tradable", "consumables", "materials", "ammo", "other" }
 C.TAIL = { "trash", "empty" }
 
 C.TITLES = {
+  locked = L["Locked"],
   quest = L["Quest items"],
   gear_bound = L["Bound gear"],
   gear_tradable = L["Tradable gear"],
@@ -31,9 +32,10 @@ C.TITLES = {
 }
 
 -- The category of an item of a normal bag. First match wins:
--- quest > trash (grey, gear included) > ammo > gear > materials > consumables > other.
+-- locked > quest > trash (grey, gear included) > ammo > gear > materials > consumables > other.
 function C.Classify(item)
   local class = item.classID
+  if item.locked then return "locked" end
   if item.isQuest or class == CLASS.Questitem then return "quest" end
   if item.quality == 0 then return "trash" end
   if class == CLASS.Projectile then return "ammo" end
@@ -72,7 +74,7 @@ end
 -- Builds the categories to show.
 --   bags:  ordered list of { bag = id, size = n, family = 0 for a normal bag, name = "..." }
 --   slots: list of { bag = id, slot = n, item = nil (empty) or {
---            itemID, link, count, quality, classID, subclassID, ilvl, name, sellPrice, isBound, isQuest } }
+--            itemID, link, count, quality, classID, subclassID, ilvl, name, sellPrice, isBound, isQuest, locked } }
 -- Returns the ordered list of { key, title, special, slots = { slot records }, value = trash value }.
 -- A category without any slot is left out. A special bag (family ~= 0) gets its own category,
 -- named after the bag, with its empty slots; special bags of the same name share one category.

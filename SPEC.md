@@ -9,7 +9,7 @@ Status markers: *(v0.1.0)* is implemented, *(later)* is agreed but not built yet
 - One window replaces the backpack, bags 1-4 *(v0.1.0)* and, on clients that have one, the reagent bag slot (`Enum.BagIndex.ReagentBag`, *Sac de composants*) *(v0.1.2)*. It opens and closes on every path the game uses for its own bags: the B key, the bag buttons, and automatic opening at a vendor, mailbox, bank or auction house. The game's bag windows still open and close as usual, but they are invisible and moved off screen. Our window is open exactly while one of them is open, so the two never get out of step. Both the classic per-bag windows (`ContainerFrame1..N`) and the retail-style combined bags window (`ContainerFrameCombinedBags`) are handled *(v0.1.1)*.
 - Bank bags and the keyring keep the game's own windows *(v0.1.0)*. Managing the bank is *(later)*.
 - The window can be moved by dragging any empty area, and resized from the bottom-right grip. Position and size are saved account-wide. Escape and the close button close it, together with the game's bags *(v0.1.0)*.
-- A footer shows the character's money and the bags' free/total slots *(v0.1.0)*.
+- A footer shows the character's money and the bags' free/total slots *(v0.1.0)*. Money is shown like the default bags: each unit followed by its gold, silver or copper coin icon, from the highest non-zero unit down to copper (`14 [g] 0 [s] 5 [c]`; copper alone below one silver) *(v0.2.0)*. The trash value uses the same format.
 - Slot size *(v0.1.0)*: the player sets a preferred slot size (`/fbags size <24-64>`, default 37 px). The window uses as many columns of that size as fit its width, then stretches the slots so the columns fill the width exactly, with no empty space on the right.
 - A vertical scroll bar appears only when the content is taller than the window. Its width is then taken out of the width before the grid is computed *(v0.1.0)*.
 
@@ -19,6 +19,7 @@ Each category is titled `Title (<number of slots>)` and holds exactly the slots 
 
 Display order:
 
+0. **Locked** (*Verrouillés*): every locked item of the normal bags (see [Locked items](#locked-items))
 1. **Quest items** (*Objets de quête*): the Quest item class, or any item the game marks as a quest item or as one that starts a quest
 2. **Bound gear** (*Équipement lié*): weapons and armour that are soulbound
 3. **Tradable gear** (*Équipement échangeable*): weapons and armour that are not soulbound, unbound BoE included
@@ -30,7 +31,7 @@ Display order:
 9. **Trash** (*Camelote*): every grey (Poor quality) item, grey gear included. The title line also shows the total vendor sell price of its contents, with stacks counted
 10. **Empty slots** (*Emplacements libres*): every empty slot of the normal bags, always last
 
-When an item matches several rules, the first match wins: Quest > Trash > Ammunition > Gear > Materials > Consumables > Other.
+When an item matches several rules, the first match wins: Locked > Quest > Trash > Ammunition > Gear > Materials > Consumables > Other.
 
 ### Special bags
 
@@ -40,12 +41,23 @@ A bag whose item family is not 0 (quiver, ammo pouch, herb bag, enchanting bag, 
 
 Quality (best first), then item class and subclass, then item level (highest first), then name, then stack size (biggest first). Bag and slot break ties, so the order is stable *(v0.1.0)*.
 
+## Locked items
+
+*(v0.2.0)*
+
+- A lock button in the title bar, left of the close button, turns **lock mode** on and off. In lock mode the window border turns gold and the title says what to do. Clicking an item locks it, and clicking a locked item unlocks it. Empty slots are not affected. Lock mode ends when the lock button is clicked again or the window closes. Items keep their place during lock mode, and the window re-sorts once it ends (see [Stable layout](#stable-layout)).
+- A lock applies to the **item ID**: every copy of that item is locked, in any slot. Locks are saved **per character** (`ForeverBagsCharDB.locked`).
+- Locked items of the normal bags go to the **Locked** category, shown first. A locked item in a special bag stays in that bag's category. Every locked item shows a small lock badge in its top-right corner.
+- **Protection:** while a vendor, trade, mail or auction window is open, a click on a locked item in our window is caught and does nothing except show "<item> is locked: unlock it to sell or trade it." in the error area. Picking up a locked item by any other path while such a window is open is undone at once (post-hook on `PickupContainerItem`), and a locked item already on the cursor when such a window opens is put back. Outside those windows, locked items can be used, equipped and moved as usual.
+- **Limits:** the protection covers this window and picked-up items. An item sold by another addon's automatic selling (it calls `UseContainerItem` directly) cannot be stopped. Deleting an item is not blocked.
+
 ## Stable layout
 
 Re-sorting the grid while the player is clicking would move items under the cursor. For example, right-clicking trash at a vendor would sell a different item on each click. So the layout is **frozen** *(v0.1.0)* while any of these is true:
 
 - the mouse is over the window
 - an item is held on the cursor
+- lock mode is on
 - a vendor, bank, trade, mail or auction window is open
 
 While the layout is frozen, every slot keeps its place and only its contents update: a sold item leaves an empty slot where it was, and a new item appears in the slot it landed in. The window re-sorts within about 0.2 s once nothing holds it frozen. Collapsing a category, resizing the window and reopening the window always lay it out again.
