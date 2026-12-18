@@ -446,7 +446,7 @@ handlers.QUEST_ACCEPTED = BagsChanged
 handlers.QUEST_REMOVED = BagsChanged
 handlers.ITEM_LOCK_CHANGED = Visuals
 handlers.BAG_UPDATE_COOLDOWN = Visuals
-handlers.INVENTORY_SEARCH_UPDATE = Visuals
+function handlers.INVENTORY_SEARCH_UPDATE() ns.UI:SearchUpdated() end
 
 function handlers.GET_ITEM_INFO_RECEIVED()
   if ns.UI.pendingInfo then BagsChanged() end
