@@ -38,6 +38,10 @@ end
 
 function ns.SortBags()
   if not ns.CanSort() then return end
+  if ns.InCombat() then
+    ns.ShowError(L["Not possible in combat."])
+    return
+  end
   ns.UI:StartSorting()
   ns.Try(C_Container.SortBags)
 end
