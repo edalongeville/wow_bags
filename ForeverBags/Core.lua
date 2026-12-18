@@ -193,14 +193,15 @@ local function BuildItem(bag, slot, info)
   local link = info.hyperlink
   local id = info.itemID or (link and tonumber(link:match("item:(%d+)")))
   local _, _, _, equipLoc, _, classID, subclassID = Try(ItemAPI("GetItemInfoInstant"), id or link)
-  local name, _, quality, ilvl, _, _, _, _, _, _, sellPrice = Try(ItemAPI("GetItemInfo"), link or id)
+  local name, _, quality, ilvl, _, _, _, maxStack, _, _, sellPrice = Try(ItemAPI("GetItemInfo"), link or id)
   local isQuest, questID, questActive = ns.QuestInfo(bag, slot)
   local q = info.quality
   if q == nil or q < 0 then q = quality end
   local item = {
     itemID = id, link = link, count = info.stackCount or 1, quality = q,
     classID = classID, subclassID = subclassID, equipLoc = equipLoc,
-    name = name, ilvl = ilvl, sellPrice = sellPrice or 0,
+    name = name, ilvl = ilvl, sellPrice = sellPrice or 0, maxStack = maxStack,
+    isLocked = info.isLocked and true or false,
     isBound = IsBound(bag, slot, info) and true or false,
     isQuest = (isQuest or questID) and true or false,
     -- starts a quest the character has not accepted yet (the "!" on the icon)
@@ -494,10 +495,53 @@ function ns.Status()
     list[#list + 1] = bag .. ":" .. n
   end
   ns.Print(bags .. " slots in bags " .. table.concat(list, " "))
+  local gameSort = C_Container and C_Container.SortBags
+  ns.Print("sort: " .. (gameSort and "game's C_Container.SortBags" or "own stack merging"))
   ns.Print("new-item glows shown: " .. ns.UI:GlowCount())
   ns.Print("sell-all-junk button " .. (ns.JunkButton() and "found" or "not found")
     .. ", cover " .. (ns.JunkGuardShown() and "shown" or "hidden")
     .. ", locked grey item: " .. tostring(ns.LockedJunk() or "none"))
+end
+
+------------------------------------------------------------------------------------------------
+-- Sort button: the game's own bag sort (C_Container.SortBags, what the default bags' button
+-- calls: merges stacks and moves items) when the client has it; else our stack merging, one move
+-- at a time, each once the previous one is done.
+
+local MERGE_MAX_STEPS = 200
+local merging = false
+
+local function MergeStep(steps)
+  if steps >= MERGE_MAX_STEPS then merging = false return end
+  if GetCursorInfo and GetCursorInfo() then merging = false return end -- the player took over
+  local _, slots = ns.Collect()
+  for _, rec in ipairs(slots) do
+    if rec.item and rec.item.isLocked then -- a move is still being done by the server
+      C_Timer.After(0.15, function() MergeStep(steps) end)
+      return
+    end
+  end
+  local move = ns.Stacks.NextMove(slots)
+  if not move then merging = false return end
+  local pickup = Container("PickupContainerItem")
+  Try(pickup, move.from.bag, move.from.slot)
+  Try(pickup, move.to.bag, move.to.slot)
+  if GetCursorInfo and GetCursorInfo() then Try(ClearCursor) end -- never leave an item on the cursor
+  C_Timer.After(0.15, function() MergeStep(steps + 1) end)
+end
+
+function ns.MergeStacks()
+  if merging then return end
+  merging = true
+  MergeStep(0)
+end
+
+function ns.SortBags()
+  if C_Container and type(C_Container.SortBags) == "function" then
+    ns.Try(C_Container.SortBags)
+  else
+    ns.MergeStacks()
+  end
 end
 
 ------------------------------------------------------------------------------------------------
@@ -522,6 +566,8 @@ SlashCmdList.FOREVERBAGS = function(msg)
     ns.db.settings.width, ns.db.settings.height = DEFAULTS.width, DEFAULTS.height
     ns.UI:RestoreGeometry()
     ns.Print(L["Window position and size reset."])
+  elseif cmd == "sort" then
+    ns.SortBags()
   elseif cmd == "status" then
     ns.Status()
   elseif cmd == "debug" then

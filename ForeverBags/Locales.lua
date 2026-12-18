@@ -7,6 +7,8 @@ ns.L = L
 local base = {
   ["Bags"] = "Bags",
   ["Locked"] = "Locked",
+  ["Sort bags"] = "Sort bags",
+  ["SORT_HELP"] = "Merges partial stacks of the same item (and tidies the bags, like the default bags' button).",
   ["Quest starters"] = "Quest starters",
   ["Sell all junk is blocked"] = "Sell all junk is blocked",
   ["SELL_JUNK_BLOCKED"] = "You carry a locked grey item (%s): selling all junk would sell it too. "
@@ -34,12 +36,14 @@ local base = {
   ["on"] = "on",
   ["off"] = "off",
   ["HELP"] = "/fbags: open or close the bags. /fbags size <24-64>: preferred slot size. "
-    .. "/fbags reset: reset the window's position and size. /fbags status: diagnostics. /fbags debug: toggle debug messages.",
+    .. "/fbags reset: reset the window's position and size. /fbags sort: sort and merge stacks. /fbags status: diagnostics. /fbags debug: toggle debug messages.",
 }
 
 local frFR = {
   ["Bags"] = "Sacs",
   ["Locked"] = "Verrouillés",
+  ["Sort bags"] = "Trier les sacs",
+  ["SORT_HELP"] = "Regroupe les piles incomplètes d'un même objet (et range les sacs, comme le bouton des sacs par défaut).",
   ["Quest starters"] = "Débutent une quête",
   ["Sell all junk is blocked"] = "Vente de la camelote bloquée",
   ["SELL_JUNK_BLOCKED"] = "Vous portez un objet gris verrouillé (%s) : tout vendre le vendrait aussi. "
@@ -68,7 +72,7 @@ local frFR = {
   ["on"] = "activé",
   ["off"] = "désactivé",
   ["HELP"] = "/fbags : ouvrir ou fermer les sacs. /fbags size <24-64> : taille souhaitée des emplacements. "
-    .. "/fbags reset : réinitialiser la position et la taille de la fenêtre. /fbags status : diagnostic. /fbags debug : messages de débogage.",
+    .. "/fbags reset : réinitialiser la position et la taille de la fenêtre. /fbags sort : trier et regrouper les piles. /fbags status : diagnostic. /fbags debug : messages de débogage.",
 }
 
 for k, v in pairs(base) do L[k] = v end

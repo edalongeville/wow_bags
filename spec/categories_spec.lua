@@ -97,16 +97,14 @@ describe("Categories.Build", function()
     assert.equal(2, #cats[6].slots)
   end)
 
-  it("keeps a full special bag's title, and leaves out other empty categories", function()
+  it("leaves out a full special bag", function()
     local full = C.Build({ { bag = 0, size = 1, family = 0 }, { bag = 1, size = 1, family = 8, name = "Quiver" } }, {
       { bag = 0, slot = 1, item = { classID = CL.Consumable, quality = 1 } },
       { bag = 1, slot = 1, item = { classID = CL.Projectile, quality = 1 } },
     })
     local k = {}
     for i, c in ipairs(full) do k[i] = c.key end
-    assert.same({ "consumables", "ammo", "bag:Quiver" }, k)
-    assert.equal(0, #full[3].slots)
-    assert.equal("Quiver (1)", C.Title(full[3]))
+    assert.same({ "consumables", "ammo" }, k)
   end)
 end)
 

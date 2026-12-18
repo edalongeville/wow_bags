@@ -15,7 +15,7 @@ Status markers: *(v0.1.0)* is implemented, *(later)* is agreed but not built yet
 
 ## Categories
 
-Each category is titled `Title (<number of slots>)` (for a special bag: its total number of slots) and holds exactly the slots of the items it contains. It has a +/- toggle: clicking the title collapses or expands it. The collapsed state is saved **per character** *(v0.1.0)*. A horizontal line separates categories. A category is shown only when at least one slot belongs to it, except a special bag's, which is always shown.
+Each category is titled `Title (<number of slots>)` (for a special bag: its total number of slots) and holds exactly the slots of the items it contains. It has a +/- toggle: clicking the title collapses or expands it. The collapsed state is saved **per character** *(v0.1.0)*. A horizontal line separates categories. A category is shown only when at least one slot belongs to it.
 
 Display order:
 
@@ -41,7 +41,7 @@ A bag whose item family is not 0 (quiver, ammo pouch, herb bag, enchanting bag, 
 - The items stored in a special bag go to their own category, like any other item (a herb in a herb bag is in Materials). This avoids having materials split between Materials and the bag's category.
 - The bag's category holds **only its free slots**: those slots can only take that kind of item, so they are shown with the bag rather than in *Empty slots*.
 - Its title shows the bag's **total number of slots**, free or not: `Sac de composants en étoffe runique (14)`.
-- It is shown even when the bag is full (title only), so the bag and its size stay visible.
+- It is not shown when the bag is full (no free slot) *(v0.5.0)*.
 - Two special bags with the same name share one category, and their sizes add up *(v0.1.0)*. The reagent bag is always a special bag, even when the client reports family 0 for it, because its slots only take reagents *(v0.1.2)*.
 
 ### Order inside a category
@@ -59,6 +59,14 @@ Quality (best first), then item class and subclass, then item level (highest fir
 - **The game's "sell all junk" button** *(v0.2.1)*: the vendor window's button (`MerchantSellAllJunkButton`) sells every grey item from the server, locked or not. While the bags hold a locked grey item, a cover of ours sits over that button: darkened, with a lock badge, a tooltip, and a click that only shows "You carry a locked grey item (<item>): selling all junk would sell it too. Unlock it, or sell the other grey items one by one." The cover follows locks, bag changes and vendor page changes (`MerchantFrame_Update`). The game's button itself is never disabled or changed, to avoid tainting it. `/fbags status` says whether the button was found and the cover is shown.
 - **Limits:** the protection covers this window, picked-up items and the game's sell-all-junk button. Another addon's automatic selling (it calls `UseContainerItem` or `C_MerchantFrame.SellAllJunkItems` directly) cannot be stopped. Deleting an item is not blocked.
 
+## Sort button
+
+*(v0.5.0)* A button in the title bar, left of the lock, sorts the bags (also `/fbags sort`):
+
+- When the client has `C_Container.SortBags` (what the default bags' button calls), it is used: it merges partial stacks of the same item and tidies the bags. Where items sit in the bags does not matter to this window, which sorts by itself.
+- Otherwise the addon merges the stacks itself: it repeatedly moves the smallest partial stack of an item onto the fullest partial stack of the same item (same link), one move at a time, each once the server has finished the previous one (no item locked), until no item has two partial stacks. It stops if the player holds an item on the cursor, and after 200 moves at most. The plan is pure Lua (`Stacks.lua`, unit-tested).
+- `/fbags status` says which of the two is used.
+
 ## Stable layout
 
 Re-sorting the grid while the player is clicking would move items under the cursor. For example, right-clicking trash at a vendor would sell a different item on each click. So the layout is **frozen** *(v0.1.0)* while any of these is true:
@@ -72,7 +80,7 @@ While the layout is frozen, every slot keeps its place and only its contents upd
 
 ## Commands
 
-`/fbags` (open or close), `/fbags size <24-64>`, `/fbags reset` (position and size), `/fbags status` (the bag windows the addon found, whether they are hooked and shown, and the number of bag slots; for diagnosing in game), `/fbags debug`.
+`/fbags` (open or close), `/fbags size <24-64>`, `/fbags reset` (position and size), `/fbags sort` (sort and merge stacks), `/fbags status` (the bag windows the addon found, whether they are hooked and shown, and the number of bag slots; for diagnosing in game), `/fbags debug`.
 
 ## Implementation notes
 

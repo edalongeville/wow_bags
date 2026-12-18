@@ -292,8 +292,8 @@ function UI:Create()
 
   f.title = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
   f.title:SetPoint("TOPLEFT", PAD + 2, -8)
-  -- stops before the lock and close buttons; a title too long for a narrow window ends with "…"
-  f.title:SetPoint("TOPRIGHT", -62, -8)
+  -- stops before the sort, lock and close buttons; a title too long for a narrow window ends with "…"
+  f.title:SetPoint("TOPRIGHT", -86, -8)
   f.title:SetJustifyH("LEFT")
   f.title:SetWordWrap(false)
   f.title:SetText(L["Bags"])
@@ -315,6 +315,29 @@ function UI:Create()
   end)
   lock:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.lock = lock
+
+  -- sort button (left of the lock): the game's bag sort, which merges partial stacks
+  local sort = CreateFrame("Button", nil, f)
+  sort:SetSize(24, 24)
+  sort:SetPoint("RIGHT", lock, "LEFT", 2, 0)
+  local atlasOK = sort.SetNormalAtlas and ns.Try(function()
+    sort:SetNormalAtlas("bags-button-autosort-up")
+    sort:SetPushedAtlas("bags-button-autosort-down")
+    return sort:GetNormalTexture() ~= nil
+  end)
+  if not atlasOK then
+    sort:SetNormalTexture("Interface\\Icons\\INV_Pet_Broom")
+  end
+  sort:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  sort:SetScript("OnClick", function() ns.SortBags() end)
+  sort:SetScript("OnEnter", function(btn)
+    GameTooltip:SetOwner(btn, "ANCHOR_TOP")
+    GameTooltip:SetText(L["Sort bags"])
+    GameTooltip:AddLine(L["SORT_HELP"], 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  sort:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  f.sort = sort
 
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
