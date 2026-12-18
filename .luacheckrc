@@ -16,7 +16,8 @@ globals = {
 read_globals = {
   "BackdropTemplateMixin", "C_AddOns", "C_Container", "C_Item", "C_NewItems", "C_Timer", "CloseAllBags", "CooldownFrame_Set",
   "ClearCursor", "CreateFrame", "MerchantFrame", "Enum", "GameTooltip", "UIErrorsFrame", "GetCoinTextureString", "GetCursorInfo", "GetLocale", "GetTime", "GetMoney",
-  "HandleModifiedItemClick", "IsModifiedClick", "ItemLocation", "NUM_BAG_SLOTS", "NineSliceUtil", "SetPortraitToTexture", "NUM_CONTAINER_FRAMES", "NUM_REAGENTBAG_SLOTS",
+  "HandleModifiedItemClick", "IsModifiedClick", "ItemLocation", "NUM_BAG_SLOTS", "PanelTemplates_DeselectTab", "PanelTemplates_SelectTab", "PanelTemplates_TabResize",
+  "PlaySound", "SOUNDKIT", "NineSliceUtil", "SetPortraitToTexture", "NUM_CONTAINER_FRAMES", "NUM_REAGENTBAG_SLOTS",
   "SetItemButtonCount", "SetItemButtonDesaturated", "SetItemButtonQuality", "SetItemButtonTexture",
   "TEXTURE_ITEM_QUEST_BANG", "TEXTURE_ITEM_QUEST_BORDER", "ToggleAllBags", "UIParent",
   "UpdateContainerFrameAnchors", "hooksecurefunc", "tinsert",

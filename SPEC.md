@@ -17,7 +17,15 @@ Status markers: *(v0.1.0)* is implemented, *(later)* is agreed but not built yet
 
 ## Categories
 
-A **+/-** button in the search row collapses every category when at least one is open (it shows −), else expands them all (it shows +); it does nothing while searching *(v0.7.0)*.
+**Tabs** *(v0.10.0)*: three fixed tabs hang under the window's bottom edge, like the game's windows (`PanelTabButtonTemplate`, else `CharacterFrameTabButtonTemplate`, else a plain button). Each is labelled with its number of items:
+
+- **Bags** (*Sacs*): every category not listed below: Locked, gear, Consumables, Ammunition, Other, Trash, Empty slots. Locked items always stay here, even a locked quest item or material, so all locked items are in one place.
+- **Quests** (*Quêtes*): Usable quest items, Quest starters, Quest items.
+- **Materials** (*Matériaux*): Materials, and the special bags' free slots (those bags only take materials).
+
+The tab left open is the one shown when the bags reopen (per character). The search looks in every tab: while searching, the results show whatever the open tab. Dropping a held item (see [Drop anywhere](#drop-anywhere)) works from every tab and always uses the first free slot. The +/- button collapses or expands the categories of the open tab only. The tabs are fixed; choosing which category goes in which tab is not planned.
+
+A **+/-** button in the search row collapses every category of the open tab when at least one is open (it shows −), else expands them all (it shows +); it does nothing while searching *(v0.7.0)*.
 
 Each category is titled `Title (<number of slots>)` (for a special bag: its total number of slots) and holds exactly the slots of the items it contains. It has a +/- toggle: clicking the title collapses or expands it. The collapsed state is saved **per character** *(v0.1.0)*. A horizontal line separates categories. A category is shown only when at least one slot belongs to it.
 

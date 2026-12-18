@@ -53,12 +53,12 @@ describe("ForeverBags", function()
     assert.equal(0, ContainerFrame1._alpha)
     assert.same({ "quest", "gear_bound", "materials", "trash", "bag:Herb Bag", "empty" }, keys(ns))
     assert.equal(12, ns.UI.cats[4].value)
-    -- every slot of every bag has a shown button
+    -- the main tab's slots have a shown button: the shirt, the sword and the backpack's free slot
     local shown = 0
     for _, f in ipairs(H.frames) do
       if f._template == "ContainerFrameItemButtonTemplate" and f._shown then shown = shown + 1 end
     end
-    assert.equal(7, shown)
+    assert.equal(3, shown)
     assert.matches("Free: 3/7", ns.UI.frame.free:GetText(), 1, true)
   end)
 
@@ -350,10 +350,12 @@ describe("ForeverBags", function()
     local fold = ns.UI.frame.fold
     assert.is_true(ns.UI:AnyExpanded())
     fold:GetScript("OnClick")(fold)
-    for _, cat in ipairs(ns.UI.cats) do assert.is_true(ForeverBagsCharDB.collapsed[cat.key]) end
+    local inTab = ns.Categories.InTab(ns.UI.cats, "bags")
+    for _, cat in ipairs(inTab) do assert.is_true(ForeverBagsCharDB.collapsed[cat.key]) end
+    assert.is_nil(ForeverBagsCharDB.collapsed.quest) -- another tab: untouched
     assert.is_false(buttonOf(0, 2):IsShown())
     fold:GetScript("OnClick")(fold)
-    for _, cat in ipairs(ns.UI.cats) do assert.is_nil(ForeverBagsCharDB.collapsed[cat.key]) end
+    for _, cat in ipairs(inTab) do assert.is_nil(ForeverBagsCharDB.collapsed[cat.key]) end
     assert.is_true(buttonOf(0, 2):IsShown())
     -- one collapsed category: the button collapses the others
     ns.collapsed.trash = true
@@ -398,6 +400,47 @@ describe("ForeverBags", function()
     ToggleAllBags(); H.runTimers()
     assert.same({ "locked", "quest_usable", "quest", "materials", "trash", "bag:Herb Bag" }, keys(ns))
     assert.equal("Usable quest items (1)", ns.Categories.Title(ns.UI.cats[2]))
+  end)
+
+  it("splits the categories into the Bags, Quests and Materials tabs", function()
+    local ns = setup({ charDB = { locked = { [3] = true } } }) -- a locked quest item
+    ToggleAllBags(); H.runTimers()
+    local function shownKeys()
+      local k = {}
+      for i, c in ipairs(ns.UI:ShownCategories()) do k[i] = c.key end
+      return k
+    end
+    assert.same({ "locked", "gear_bound", "trash", "empty" }, shownKeys()) -- locked stays in the main tab
+    local tabs = ns.UI.frame.tabs
+    assert.equal("Bags (3)", tabs[1]:GetText())
+    assert.equal("Quests (0)", tabs[2]:GetText())
+    assert.equal("Materials (1)", tabs[3]:GetText())
+    tabs[3]:GetScript("OnClick")(tabs[3])
+    assert.same({ "materials", "bag:Herb Bag" }, shownKeys())
+    assert.is_true(buttonOf(1, 2):IsShown())   -- Peacebloom
+    assert.is_false(buttonOf(0, 2):IsShown())  -- the sword is in another tab
+    assert.equal("materials", ForeverBagsCharDB.tab) -- kept for next time
+    tabs[2]:GetScript("OnClick")(tabs[2])
+    assert.same({}, shownKeys())
+  end)
+
+  it("searches in every tab, whatever the open one", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    ns.UI:SetTab("quests")
+    ns.UI.searchBox:SetText("peace")
+    ns.UI:Relayout()
+    local results = ns.UI:ShownCategories()[1]
+    assert.equal("search", results.key)
+    assert.equal(1, #results.slots)
+    assert.equal(1, results.slots[1].bag)
+  end)
+
+  it("reopens on the tab left open", function()
+    local ns = setup({ charDB = { tab = "quests" } })
+    ToggleAllBags(); H.runTimers()
+    assert.equal("quests", ns.UI:Tab())
+    assert.same({ "quest" }, (function() local k = {} for i, c in ipairs(ns.UI:ShownCategories()) do k[i] = c.key end return k end)())
   end)
 
   it("shows money with coin icons", function()

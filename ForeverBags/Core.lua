@@ -403,6 +403,7 @@ local function InitDB()
   local char = ForeverBagsCharDB
   char.collapsed = type(char.collapsed) == "table" and char.collapsed or {}
   ns.collapsed = char.collapsed
+  ns.char = char
   char.locked = type(char.locked) == "table" and char.locked or {}
   ns.locked = char.locked
 end
