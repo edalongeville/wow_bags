@@ -10,6 +10,12 @@ describe("Categories.Classify", function()
   local C = load()
   local CL = C.CLASS
 
+  it("puts quest starters before the other quest items, and locked items before both", function()
+    assert.equal("quest_start", C.Classify({ classID = CL.Miscellaneous, isQuest = true, startsQuest = true, quality = 1 }))
+    assert.equal("quest_start", C.Classify({ classID = CL.Questitem, startsQuest = true, quality = 0 }))
+    assert.equal("locked", C.Classify({ classID = CL.Questitem, startsQuest = true, locked = true }))
+  end)
+
   it("puts quest items first, even grey ones", function()
     assert.equal("quest", C.Classify({ classID = CL.Questitem, quality = 1 }))
     assert.equal("quest", C.Classify({ classID = CL.Miscellaneous, isQuest = true, quality = 0 }))
