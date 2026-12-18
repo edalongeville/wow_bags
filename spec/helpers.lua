@@ -64,6 +64,8 @@ function FrameMethods.GetText(self) return self._text end
 function FrameMethods.SetTexture(self, t) self._texture = t end
 function FrameMethods.SetAlpha(self, a) self._alpha = a end
 function FrameMethods.SetScale(self, s) self._scale = s end
+function FrameMethods.SetFrameLevel(self, l) self._level = l end
+function FrameMethods.GetFrameLevel(self) return self._level or 1 end
 function FrameMethods.IsMouseOver(self) return self._mouseOver or false end
 function FrameMethods.CreateTexture(self) return newFrame("Texture", nil, self) end
 function FrameMethods.CreateFontString(self) return newFrame("FontString", nil, self) end
@@ -73,7 +75,7 @@ function FrameMethods.StartMoving() end
 -- bags: { [bag] = { size = n, family = 0, name = "...", items = { [slot] = info table } } }
 function M.load(opts)
   opts = opts or {}
-  M.frames, M.events, M.timers, M.printed = {}, {}, {}, {}
+  M.frames, M.events, M.timers, M.printed, M.errors, M.cursor = {}, {}, {}, {}, {}, nil
   local bags = opts.bags or {}
   M.bags = bags
 
@@ -89,10 +91,14 @@ function M.load(opts)
   _G.tinsert = table.insert
   _G.GetMoney = function() return 123456 end
   _G.GetCoinTextureString = function(c) return c .. "c" end
-  _G.GetCursorInfo = function() return M.cursor end
-  _G.hooksecurefunc = function(name, fn)
-    local orig = _G[name]
-    _G[name] = function(...) local r = { orig(...) }; fn(...); return unpack(r) end
+  _G.GetCursorInfo = function() if M.cursor then return "item", M.cursor, "[locked thing]" end end
+  _G.ClearCursor = function() M.cursor = nil end
+  _G.UIErrorsFrame = { AddMessage = function(_, msg) M.errors[#M.errors + 1] = msg end }
+  _G.hooksecurefunc = function(a, b, c)
+    local t, name, fn = _G, a, b
+    if type(a) == "table" then t, name, fn = a, b, c end
+    local orig = t[name]
+    t[name] = function(...) local r = { orig(...) }; fn(...); return unpack(r) end
   end
   _G.C_Timer = { After = function(_, fn) M.timers[#M.timers + 1] = fn end }
   _G.CreateFrame = function(kind, name, parent, template)
@@ -160,6 +166,10 @@ function M.load(opts)
       return { isQuestItem = i and i._quest or false, questID = i and i._questID, isActive = false }
     end,
     GetContainerItemCooldown = function() return 0, 0, 1 end,
+    PickupContainerItem = function(bag, slot)
+      local i = bags[bag] and bags[bag].items and bags[bag].items[slot]
+      if i then M.cursor = i.itemID end
+    end,
   }
   -- items by id: { classID, subclassID, quality, ilvl, sellPrice, name }
   local db = opts.items or {}

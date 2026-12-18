@@ -20,7 +20,9 @@ local QUEST_BORDER = "Interface\\ContainerFrame\\UI-Icon-QuestBorder"
 
 -- Windows during which the layout never moves (selling, trading, banking…): it is re-sorted
 -- once they close.
-local FREEZE_FRAMES = { "MerchantFrame", "BankFrame", "TradeFrame", "MailFrame", "AuctionFrame" }
+local FREEZE_FRAMES = { "MerchantFrame", "BankFrame", "TradeFrame", "MailFrame", "AuctionFrame", "AuctionHouseFrame" }
+local LOCK_ON = "Interface\\Buttons\\LockButton-Locked-Up"
+local LOCK_OFF = "Interface\\Buttons\\LockButton-Unlocked-Up"
 
 local buttons, holders, headers = {}, {}, {}
 local buttonCount = 0
@@ -84,6 +86,32 @@ local function NewButton(bag, slot)
   b:SetID(slot)
   b.bagID = bag
   b:SetSize(BASE, BASE)
+
+  -- lock badge, top right corner
+  b.lockBadge = b:CreateTexture(nil, "OVERLAY", nil, 7)
+  b.lockBadge:SetTexture(LOCK_ON)
+  b.lockBadge:SetSize(16, 16)
+  b.lockBadge:SetPoint("TOPRIGHT", 3, 3)
+  b.lockBadge:Hide()
+
+  -- shield over the button: catches clicks in lock mode (lock / unlock) and, on a locked item,
+  -- while a vendor, trade, mail or auction window is open (blocked). Hidden otherwise.
+  local shield = CreateFrame("Button", nil, b)
+  shield:SetAllPoints(b)
+  shield:SetFrameLevel(b:GetFrameLevel() + 10)
+  shield:RegisterForClicks("AnyUp")
+  shield:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  shield:SetScript("OnClick", function() UI:ShieldClick(b) end)
+  shield:SetScript("OnEnter", function()
+    local enter = b:GetScript("OnEnter")
+    if enter then enter(b) end
+  end)
+  shield:SetScript("OnLeave", function()
+    local leave = b:GetScript("OnLeave")
+    if leave then leave(b) else GameTooltip:Hide() end
+  end)
+  shield:Hide()
+  b.shield = shield
   return b
 end
 
@@ -109,6 +137,11 @@ local function UpdateButton(b)
   local info = ns.ContainerItemInfo(bag, slot)
   b.hasItem = info and 1 or nil
   b.readable = info and info.isReadable
+  local locked = info and ns.IsLocked(ns.ItemID(info))
+  if b.lockBadge then b.lockBadge:SetShown(locked and true or false) end
+  if b.shield then
+    b.shield:SetShown(info ~= nil and (UI.lockMode or (locked and ns.ProtectedWindowOpen())) and true or false)
+  end
   ns.Try(SetItemButtonTexture, b, info and info.iconFileID or EMPTY_TEXTURE)
   ns.Try(SetItemButtonCount, b, info and info.stackCount or 0)
   ns.Try(SetItemButtonDesaturated, b, info and info.isLocked)
@@ -167,8 +200,7 @@ local function NewHeader()
 end
 
 local function Money(copper)
-  if GetCoinTextureString then return GetCoinTextureString(copper) end
-  return string.format("%dg %ds %dc", math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100)
+  return ns.Money.Format(copper)
 end
 
 ------------------------------------------------------------------------------------------------
@@ -201,6 +233,21 @@ function UI:Create()
 
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
+
+  local lock = CreateFrame("Button", nil, f)
+  lock:SetSize(20, 20)
+  lock:SetPoint("RIGHT", close, "LEFT", -2, 0)
+  lock:SetNormalTexture(LOCK_OFF)
+  lock:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  lock:SetScript("OnClick", function() UI:SetLockMode(not UI.lockMode) end)
+  lock:SetScript("OnEnter", function(btn)
+    GameTooltip:SetOwner(btn, "ANCHOR_TOP")
+    GameTooltip:SetText(L["Lock items"])
+    GameTooltip:AddLine(L["LOCK_HELP"], 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  lock:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  f.lock = lock
 
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
@@ -241,6 +288,7 @@ function UI:Create()
   f:SetScript("OnSizeChanged", function() if f:IsShown() then UI:Relayout() end end)
   f:SetScript("OnShow", function() UI:Rebuild() end)
   f:SetScript("OnHide", function()
+    UI:SetLockMode(false)
     UI.pendingRebuild = false
     -- closed by Escape or the close button: close the game's bags too, so they stay in step
     if ns.AnyBagOpen() and CloseAllBags then CloseAllBags() end
@@ -282,6 +330,7 @@ end
 -- slot) and the re-sort waits. True while the mouse is over the window, an item is held, or a
 -- vendor, bank, trade, mail or auction window is open.
 function UI:Frozen()
+  if self.lockMode then return true end
   if self.frame:IsMouseOver() then return true end
   if GetCursorInfo and GetCursorInfo() then return true end
   for _, name in ipairs(FREEZE_FRAMES) do
@@ -289,6 +338,33 @@ function UI:Frozen()
     if w and w.IsShown and w:IsShown() then return true end
   end
   return false
+end
+
+-- Lock mode: clicking an item locks or unlocks it (all copies of that item, this character).
+-- Items keep their place until lock mode ends; the window re-sorts then.
+function UI:SetLockMode(on)
+  on = on and true or false
+  if self.lockMode == on then return end
+  self.lockMode = on
+  local f = self.frame
+  f.lock:SetNormalTexture(on and LOCK_ON or LOCK_OFF)
+  f.title:SetText(on and L["Lock mode: click items to lock or unlock them."] or L["Bags"])
+  if f.SetBackdropBorderColor then
+    if on then f:SetBackdropBorderColor(1, 0.82, 0, 1) else f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1) end
+  end
+  self:UpdateButtons()
+end
+
+function UI:ShieldClick(b)
+  local info = ns.ContainerItemInfo(b.bagID, b:GetID())
+  if not info then return end
+  if self.lockMode then
+    ns.ToggleLock(ns.ItemID(info))
+    self.pendingRebuild = true
+    self:UpdateButtons()
+  else
+    ns.WarnLocked(info.hyperlink)
+  end
 end
 
 -- contentsChanged: items moved, appeared or left (else only locks or cooldowns changed).

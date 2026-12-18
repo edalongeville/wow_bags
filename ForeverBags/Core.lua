@@ -70,6 +70,52 @@ local function IsBound(bag, slot, info)
   return loc and Try(C_Item and C_Item.IsBound, loc) or false
 end
 
+------------------------------------------------------------------------------------------------
+-- Locked items (per character, by item ID: every copy of a locked item is locked)
+
+function ns.ItemID(info)
+  if not info then return nil end
+  return info.itemID or (info.hyperlink and tonumber(info.hyperlink:match("item:(%d+)")))
+end
+
+function ns.IsLocked(itemID)
+  return itemID ~= nil and ns.locked ~= nil and ns.locked[itemID] == true
+end
+
+function ns.ToggleLock(itemID)
+  if not itemID then return end
+  ns.locked[itemID] = (not ns.locked[itemID]) or nil
+end
+
+-- Windows in which a locked item must not be dropped or used: vendor, trade, mail, auctions.
+ns.PROTECTED_FRAMES = { "MerchantFrame", "TradeFrame", "MailFrame", "AuctionFrame", "AuctionHouseFrame" }
+function ns.ProtectedWindowOpen()
+  for _, name in ipairs(ns.PROTECTED_FRAMES) do
+    local w = _G[name]
+    if type(w) == "table" and w.IsShown and w:IsShown() then return true end
+  end
+  return false
+end
+
+function ns.WarnLocked(link)
+  local msg = L["%s is locked: unlock it to sell or trade it."]:format(link or "?")
+  if UIErrorsFrame and UIErrorsFrame.AddMessage then
+    UIErrorsFrame:AddMessage(msg, 1, 0.1, 0.1)
+  else
+    ns.Print(msg)
+  end
+end
+
+-- A locked item held on the cursor while such a window is open goes back to its slot.
+function ns.DropLockedCursor()
+  if not (GetCursorInfo and ns.ProtectedWindowOpen()) then return end
+  local kind, itemID, link = GetCursorInfo()
+  if kind == "item" and ns.IsLocked(itemID) then
+    ns.Try(ClearCursor)
+    ns.WarnLocked(link)
+  end
+end
+
 local function BuildItem(bag, slot, info)
   local link = info.hyperlink
   local id = info.itemID or (link and tonumber(link:match("item:(%d+)")))
@@ -84,6 +130,7 @@ local function BuildItem(bag, slot, info)
     name = name, ilvl = ilvl, sellPrice = sellPrice or 0,
     isBound = IsBound(bag, slot, info) and true or false,
     isQuest = (isQuest or questID) and true or false,
+    locked = ns.IsLocked(id),
   }
   return item, name == nil
 end
@@ -279,6 +326,8 @@ local function InitDB()
   local char = ForeverBagsCharDB
   char.collapsed = type(char.collapsed) == "table" and char.collapsed or {}
   ns.collapsed = char.collapsed
+  char.locked = type(char.locked) == "table" and char.locked or {}
+  ns.locked = char.locked
 end
 
 local handlers = {}
@@ -290,9 +339,20 @@ function handlers.ADDON_LOADED(name)
   ns.UI:Create()
 end
 
+local function HookPickup()
+  -- any pickup (ours, the game's, another addon's) of a locked item while a vendor, trade,
+  -- mail or auction window is open is undone at once
+  if C_Container and type(C_Container.PickupContainerItem) == "function" then
+    hooksecurefunc(C_Container, "PickupContainerItem", ns.DropLockedCursor)
+  elseif type(_G.PickupContainerItem) == "function" then
+    hooksecurefunc("PickupContainerItem", ns.DropLockedCursor)
+  end
+end
+
 function handlers.PLAYER_LOGIN()
   HookContainerFrames()
   HookGlobals()
+  HookPickup()
   ns.QueueSync()
 end
 
@@ -307,6 +367,16 @@ handlers.BAG_UPDATE_COOLDOWN = Visuals
 
 function handlers.GET_ITEM_INFO_RECEIVED()
   if ns.UI.pendingInfo then BagsChanged() end
+end
+
+-- a vendor, trade, mail or auction window opened or closed: guard the locked items
+local function ProtectedChanged()
+  ns.DropLockedCursor()
+  ns.UI:RequestUpdate(false)
+end
+for _, e in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRADE_SHOW", "TRADE_CLOSED", "MAIL_SHOW", "MAIL_CLOSED",
+  "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do
+  handlers[e] = ProtectedChanged
 end
 
 function handlers.PLAYER_MONEY()
