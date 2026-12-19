@@ -34,6 +34,8 @@ A **+/-** button in the search row collapses every category of the open tab when
 
 Each category is titled `Title (<number of slots>)` (for a special bag: its total number of slots) and holds exactly the slots of the items it contains. It has a +/- toggle: clicking the title collapses or expands it. The collapsed state is saved **per character** *(v0.1.0)*. A horizontal line separates categories. A category is shown only when at least one slot belongs to it.
 
+Inside a category, items are sorted by quality (best first), type, item level, name, then stack size. The categories of the Materials tab (Materials, its Locked) are sorted by name instead, case ignored, then stack size *(v0.15.7)*.
+
 Display order:
 
 1. **Locked** (*Verrouillés*): the locked items of the tab (see [Locked items](#locked-items) and the tabs above)
@@ -44,7 +46,7 @@ Display order:
 6. **Tradable gear** (*Équipement échangeable*): weapons and armour that are not soulbound, unbound BoE included
 7. **Consumables** (*Consommables*): the Consumable and Reagent classes (potions, food, scrolls, spell reagents)
 8. **Materials** (*Matériaux*): the game's "Trade Goods" item class (*Artisanat*), i.e. crafting materials such as ore, bars, herbs, cloth and leather Also every item whose tooltip says "Crafting Reagent" (*Composant d'artisanat*, the `isCraftingReagent` return of `GetItemInfo`), even when its class is another one, e.g. the Light Feather (class Reagent) *(v0.12.3)*.
-9. **Ammunition** (*Munitions*): the Projectile class, when it sits in a normal bag
+9. **Ammunition** (*Munitions*): the Projectile class, wherever it sits, followed by the free slots of the quivers and ammo pouches, so a hunter sees at a glance how many slots to refill; its title counts the ammo and those free slots *(v0.15.7)*
 10. **Other** (*Divers*): the catch-all, so every item always has a category (recipes, keys, containers, hearthstone, miscellaneous, and items not in the client cache yet)
 11. **Trash** (*Camelote*): every grey (Poor quality) item, grey gear included. The title line also shows the total vendor sell price of its contents, with stacks counted *(v0.15.0: every category that can be sold shows it, see below)*
 
@@ -62,6 +64,7 @@ A bag whose item family is not 0 (quiver, ammo pouch, herb bag, enchanting bag, 
 - The bag's category holds **only its free slots**: those slots can only take that kind of item, so they are shown with the bag rather than in *Empty slots*.
 - Its title shows the bag's **total number of slots**, free or not: `Sac de composants en étoffe runique (14)`.
 - It is not shown when the bag is full (no free slot) *(v0.5.0)*.
+- Exception: a quiver or ammo pouch (item family with the arrows bit 1 or the bullets bit 2) gets no category of its own: its free slots go to *Ammunition* *(v0.15.7)*.
 - Two special bags with the same name share one category, and their sizes add up *(v0.1.0)*. The reagent bag is always a special bag, even when the client reports family 0 for it, because its slots only take reagents *(v0.1.2)*.
 
 ### Order inside a category
