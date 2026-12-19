@@ -287,11 +287,16 @@ local function CreateGrip(f)
   grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
   grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-  grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
-  grip:SetScript("OnMouseUp", function()
+  -- Sizing starts when the mouse is dragged, not on the press: the corner follows the cursor
+  -- from the first pixel, so a plain click (press and release in place) must not resize.
+  grip:RegisterForDrag("LeftButton")
+  local function stop()
     f:StopMovingOrSizing()
     UI:SaveGeometry()
-  end)
+  end
+  grip:SetScript("OnDragStart", function() f:StartSizing("BOTTOMRIGHT") end)
+  grip:SetScript("OnDragStop", stop)
+  grip:SetScript("OnMouseUp", stop) -- also ends a sizing whose release was missed
 end
 
 ------------------------------------------------------------------------------------------------
