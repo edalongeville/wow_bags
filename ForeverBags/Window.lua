@@ -227,15 +227,13 @@ local function CreateContent(f)
   local function Drop() ns.PlaceCursorItem() end
   for _, area in ipairs({ f, child }) do
     area:EnableMouse(true)
+    area:HookScript("OnMouseUp", function() UI:EndMove() end)
     area:HookScript("OnMouseUp", Drop)
     area:SetScript("OnReceiveDrag", Drop)
   end
   child:RegisterForDrag("LeftButton")
-  child:SetScript("OnDragStart", function() f:StartMoving() end)
-  child:SetScript("OnDragStop", function()
-    f:StopMovingOrSizing()
-    UI:SaveGeometry()
-  end)
+  child:SetScript("OnDragStart", function() UI:BeginMove() end)
+  child:SetScript("OnDragStop", function() UI:EndMove() end)
 end
 
 -- Money bar at the bottom, in its own inset like the default bags: free slots (or the lock-mode
@@ -307,6 +305,46 @@ local function CreateGrip(f)
 end
 
 ------------------------------------------------------------------------------------------------
+-- Moving the window. Done here rather than with the game's StartMoving: after the slot size
+-- changed (zoom), StartMoving made the window jump away from the cursor on the next drag
+-- (v0.15.4). The window keeps the offset between its top left corner and the cursor found when
+-- the drag starts, follows the cursor on each frame, stays on the screen, and is anchored
+-- TOPLEFT to UIParent's BOTTOMLEFT.
+
+local function CursorIn(f)
+  local x, y = GetCursorPosition()
+  local scale = f:GetEffectiveScale()
+  return x / scale, y / scale
+end
+
+function UI:BeginMove()
+  local f = self.frame
+  if self.moving or not f then return end
+  local x, y = CursorIn(f)
+  self.moving = { dx = (f:GetLeft() or 0) - x, dy = (f:GetTop() or 0) - y }
+end
+
+function UI:MoveStep()
+  local f, m = self.frame, self.moving
+  if not m then return end
+  local x, y = CursorIn(f)
+  local w, h = f:GetWidth() or 0, f:GetHeight() or 0
+  local ratio = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+  local sw, sh = (UIParent:GetWidth() or w) * ratio, (UIParent:GetHeight() or h) * ratio
+  local left = math.max(0, math.min(x + m.dx, sw - w))
+  local top = math.max(h, math.min(y + m.dy, sh))
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
+function UI:EndMove()
+  if not self.moving then return end
+  self:MoveStep()
+  self.moving = nil
+  self:SaveGeometry()
+end
+
+------------------------------------------------------------------------------------------------
 
 function UI:Create()
   local f, template = NewWindow()
@@ -342,11 +380,8 @@ function UI:Create()
   self:RaiseTabs()
 
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", function(frame)
-    frame:StopMovingOrSizing()
-    UI:SaveGeometry()
-  end)
+  f:SetScript("OnDragStart", function() UI:BeginMove() end)
+  f:SetScript("OnDragStop", function() UI:EndMove() end)
   -- While the corner is dragged, the layout follows at most every K.SIZE_STEP seconds (see the
   -- OnUpdate below) instead of on every frame; the grip's release lays it out once more.
   f:SetScript("OnSizeChanged", function()
@@ -355,6 +390,7 @@ function UI:Create()
   end)
   f:SetScript("OnShow", function() UI:Rebuild() end)
   f:SetScript("OnHide", function()
+    UI.moving = nil
     UI:SetLockMode(false)
     UI.pendingRebuild = false
     -- like the default bags: closing the bags clears the "new item" marks
@@ -365,6 +401,10 @@ function UI:Create()
   -- deferred re-sort (see UI:Frozen): applied once nothing holds the layout still
   local wait = 0
   f:SetScript("OnUpdate", function(_, elapsed)
+    if UI.moving then
+      -- a release the window did not see (over another frame) ends the move too
+      if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then UI:EndMove() else UI:MoveStep() end
+    end
     if UI.sizing then
       UI.sizeWait = (UI.sizeWait or 0) + elapsed
       if UI.sizeDirty and UI.sizeWait >= K.SIZE_STEP then
