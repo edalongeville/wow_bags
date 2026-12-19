@@ -231,9 +231,33 @@ local function CreateContent(f)
     area:HookScript("OnMouseUp", Drop)
     area:SetScript("OnReceiveDrag", Drop)
   end
-  child:RegisterForDrag("LeftButton")
-  child:SetScript("OnDragStart", function() UI:BeginMove() end)
-  child:SetScript("OnDragStop", function() UI:EndMove() end)
+end
+
+-- The window moves only when dragged by its title bar (around the tabs) or its portrait (v0.15.5):
+-- two invisible handles, raised above the template's parts and below the tabs (RaiseTabs).
+local function CreateMoveHandles(f)
+  local function Handle()
+    local h = CreateFrame("Frame", nil, f)
+    h:EnableMouse(true)
+    h:RegisterForDrag("LeftButton")
+    h:SetScript("OnDragStart", function() UI:BeginMove() end)
+    h:SetScript("OnDragStop", function() UI:EndMove() end)
+    h:SetScript("OnMouseUp", function() UI:EndMove() end)
+    return h
+  end
+  local title = Handle()
+  title:SetPoint("TOPLEFT", f, "TOPLEFT", K.PORTRAIT_W, 0)
+  title:SetPoint("TOPRIGHT", f, "TOPRIGHT", -K.TAB_CLOSE, 0) -- the close button stays clickable
+  title:SetHeight(K.TAB_H + 6)
+  local portrait = Handle()
+  local pc = f.PortraitContainer
+  if type(pc) == "table" and pc.GetWidth then
+    portrait:SetAllPoints(pc)
+  else
+    portrait:SetPoint("TOPLEFT", f, "TOPLEFT", -5, 7)
+    portrait:SetSize(K.PORTRAIT_W + 4, K.PORTRAIT_W + 4)
+  end
+  f.moveHandles = { title, portrait }
 end
 
 -- Money bar at the bottom, in its own inset like the default bags: free slots (or the lock-mode
@@ -375,13 +399,11 @@ function UI:Create()
   CreateTabs(f)
   CreateSearchRow(f, self.look)
   CreateContent(f)
+  CreateMoveHandles(f)
   CreateMoneyBar(f)
   CreateGrip(f)
   self:RaiseTabs()
 
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function() UI:BeginMove() end)
-  f:SetScript("OnDragStop", function() UI:EndMove() end)
   -- While the corner is dragged, the layout follows at most every K.SIZE_STEP seconds (see the
   -- OnUpdate below) instead of on every frame; the grip's release lays it out once more.
   f:SetScript("OnSizeChanged", function()
@@ -452,6 +474,9 @@ function UI:RaiseTabs()
     if type(part) == "table" and type(part.GetFrameLevel) == "function" then
       top = math.max(top, part:GetFrameLevel() or 0)
     end
+  end
+  for _, h in ipairs(f.moveHandles or {}) do
+    h:SetFrameLevel(top + 2)
   end
   for _, b in ipairs(f.tabs or {}) do
     b:SetFrameLevel(top + 5)
