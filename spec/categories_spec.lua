@@ -100,6 +100,21 @@ describe("Categories.Build", function()
     assert.equal("Herb Bag (5)", C.Title(herb))
   end)
 
+  it("shows the sell value of the sellable categories only", function()
+    local cs = C.Build({ { bag = 0, size = 4, family = 0 } }, {
+      { bag = 0, slot = 1, item = { itemID = 1, quality = 1, classID = 7, count = 4, sellPrice = 10 } }, -- materials
+      { bag = 0, slot = 2, item = { itemID = 2, quality = 2, classID = 2, isBound = false, count = 1, sellPrice = 50 } }, -- gear
+      { bag = 0, slot = 3, item = { itemID = 3, quality = 1, isQuest = true, count = 1, sellPrice = 99 } }, -- quest
+      { bag = 0, slot = 4 },
+    })
+    local byKey = {}
+    for _, c in ipairs(cs) do byKey[c.key] = c end
+    assert.equal(40, byKey.materials.value)
+    assert.equal(50, byKey.gear_tradable.value)
+    assert.is_nil(byKey.quest.value)
+    assert.is_nil(byKey.empty.value)
+  end)
+
   it("sums the trash sell value, stacks counted", function()
     assert.equal(15 + 5 * 3, cats[4].value)
     assert.equal("Trash (2)", C.Title(cats[4]))
