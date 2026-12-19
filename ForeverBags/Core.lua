@@ -60,18 +60,21 @@ function handlers.ADDON_LOADED(name)
 end
 
 function handlers.PLAYER_LOGIN()
+  ns.UI.PreloadButtons()
   ns.HookGameBags()
   ns.HookPickup()
   ns.HookMerchant()
 end
 
 local function BagsChanged()
+  ns.UI.PreloadButtons() -- a bag changed size: its new slots get their buttons before any fight
   ns.UI:RequestUpdate(true)
   if MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() then ns.UpdateJunkGuard() end
 end
 local function Visuals() ns.UI:RequestUpdate(false) end
 handlers.BAG_UPDATE = BagsChanged
 handlers.BAG_UPDATE_DELAYED = BagsChanged
+handlers.PLAYER_REGEN_ENABLED = function() ns.UI.PreloadButtons() end
 handlers.QUEST_ACCEPTED = BagsChanged
 handlers.QUEST_REMOVED = BagsChanged
 handlers.ITEM_LOCK_CHANGED = Visuals

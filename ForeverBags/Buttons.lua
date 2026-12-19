@@ -108,6 +108,7 @@ local function NewButton(bag, slot)
   end)
   shield:Hide()
   b.shield = shield
+  b:Hide() -- placed and shown by the layout
   return b
 end
 
@@ -120,6 +121,20 @@ function UI.Button(bag, slot)
     buttons[key] = b
   end
   return b
+end
+
+-- Makes every slot's button now, before any combat. A button made during combat is not
+-- initialised properly by the game: its right-click then fails with "action blocked"
+-- (UseContainerItem). Run at login, at each bag change and when a combat ends; nothing is done in
+-- combat, where the bags cannot change size anyway. A slot first shown in combat (a login during
+-- a fight) still gets its button made then, since showing the item matters more.
+function UI.PreloadButtons()
+  if ns.InCombat() then return end
+  local function load(bag, size)
+    for slot = 1, size do UI.Button(bag, slot) end
+  end
+  for _, bag in ipairs(ns.BAGS) do load(bag, ns.NumSlots(bag)) end
+  load(ns.KEYRING, ns.KeyringSize())
 end
 
 -- A child region of the game's button (a key in recent clients, a named global in older ones).

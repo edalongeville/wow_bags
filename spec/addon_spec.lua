@@ -396,6 +396,27 @@ describe("ForeverBags", function()
     assert.matches("No free slot", H.errors[1], 1, true)
   end)
 
+  it("makes the item buttons before the window is ever opened, and not in combat", function()
+    local ns = setup()
+    local count = 0
+    for _ in pairs(ns.UI.Buttons()) do count = count + 1 end
+    assert.is_true(count >= 7) -- every slot of every bag, at login (the setup has 7 + the reagent bag)
+    for _, b in pairs(ns.UI.Buttons()) do assert.is_false(b:IsShown()) end
+    -- in combat nothing is made (a bag that grew gets its buttons when the fight ends)
+    local before = count
+    H.combat = true
+    H.bags[1].size = H.bags[1].size + 2
+    H.fire("BAG_UPDATE", 1)
+    local mid = 0
+    for _ in pairs(ns.UI.Buttons()) do mid = mid + 1 end
+    assert.equal(before, mid)
+    H.combat = false
+    H.fire("PLAYER_REGEN_ENABLED")
+    local after = 0
+    for _ in pairs(ns.UI.Buttons()) do after = after + 1 end
+    assert.equal(before + 2, after)
+  end)
+
   it("never moves items or sorts in combat: the game blocks those calls", function()
     local ns = setup()
     local sorted, picked = 0, 0
