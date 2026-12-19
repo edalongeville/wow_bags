@@ -396,6 +396,27 @@ describe("ForeverBags", function()
     assert.matches("No free slot", H.errors[1], 1, true)
   end)
 
+  it("resizes from the grip only when it is dragged, not on a plain click", function()
+    local ns = setup()
+    local f = ns.UI.frame
+    local started, stopped = 0, 0
+    f.StartSizing = function() started = started + 1 end
+    f.StopMovingOrSizing = function() stopped = stopped + 1 end
+    local grip
+    for _, h in ipairs(H.frames) do
+      if h:GetParent() == f and h:GetScript("OnDragStart") and h:GetScript("OnMouseUp") and h ~= f.child then grip = h end
+    end
+    assert.is_truthy(grip)
+    grip:GetScript("OnMouseDown") -- a press has no handler: nothing starts
+    assert.is_nil(grip:GetScript("OnMouseDown"))
+    grip:GetScript("OnMouseUp")(grip) -- release of a plain click
+    assert.equal(0, started)
+    grip:GetScript("OnDragStart")(grip)
+    assert.equal(1, started)
+    grip:GetScript("OnDragStop")(grip)
+    assert.is_true(stopped >= 2)
+  end)
+
   it("makes the item buttons before the window is ever opened, and not in combat", function()
     local ns = setup()
     local count = 0
