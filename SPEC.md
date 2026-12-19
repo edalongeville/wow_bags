@@ -83,6 +83,8 @@ Quality (best first), then item class and subclass, then item level (highest fir
 
 **In combat** *(v0.14.1)*: the game's item moves are protected there, so "drop anywhere" and the sort button (and `/fbags sort`) do nothing but show "Not possible in combat." (*Impossible en combat.*), and the item stays on the cursor. A call would only open the game's "action blocked" popup. Dropping an item on a slot itself still works, that being the game's own handling.
 
+**Buttons made before combat** *(v0.14.2)*: every slot's item button is created at login, at each bag change and when a combat ends (`UI.PreloadButtons`), never in combat, so a button is never made during a fight: one made then is not initialised properly by the game, and its right-click use (`UseContainerItem`, to equip or use an item) is refused as "action blocked" (reported twice, with the taint log naming `ContainerFrameItemButton_OnClick`). This is the fix other bag addons use; it was not proven to be the only cause. A slot first needed during a fight (logging in mid-combat) still gets its button then, because showing the item matters more.
+
 ## Sort button
 
 *(v0.5.0)* The button right of the search field (also `/fbags sort`) runs the game's own bag cleanup, `C_Container.SortBags`, the function behind the default bags' cleanup button: it merges partial stacks, puts items in their special bags and tidies the bags. Where items sit in the bags does not matter to this window, which sorts by itself. Nothing is ever sorted or merged without a click. When the client has no `C_Container.SortBags`, there is no sort button *(v0.6.0: the addon's own stack-merging fallback was removed)*.
