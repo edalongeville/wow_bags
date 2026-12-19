@@ -581,6 +581,15 @@ describe("ForeverBags", function()
     ns.UI.Relayout = orig
   end)
 
+  it("moves only by the title bar or the portrait, not by the background or the items", function()
+    local ns = setup()
+    local f = ns.UI.frame
+    assert.is_nil(f:GetScript("OnDragStart"))
+    assert.is_nil(ns.UI.child:GetScript("OnDragStart"))
+    assert.equal(2, #f.moveHandles)
+    for _, h in ipairs(f.moveHandles) do assert.is_truthy(h:GetScript("OnDragStart")) end
+  end)
+
   it("moves the window with the cursor, keeping the grab offset, after a zoom too", function()
     local ns = setup()
     ToggleAllBags(); H.runTimers()
@@ -589,7 +598,8 @@ describe("ForeverBags", function()
     f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 300, 700)
     ns.UI:Zoom(-1)
     H.mouseX, H.mouseY, H.mouseDown = 350, 650, true -- 50 right of, 50 below the corner
-    ns.UI.child:GetScript("OnDragStart")(ns.UI.child)
+    local handle = f.moveHandles[1]
+    handle:GetScript("OnDragStart")(handle)
     H.mouseX, H.mouseY = 351, 650 -- one pixel: the window moves one pixel, no jump
     f:GetScript("OnUpdate")(f, 0.01)
     assert.equal(301, f:GetLeft())
