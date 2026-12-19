@@ -66,7 +66,15 @@ function FrameMethods.SetWidth(self, w) self._width = w end
 function FrameMethods.SetHeight(self, h) self._height = h end
 function FrameMethods.GetWidth(self) return self._width end
 function FrameMethods.GetHeight(self) return self._height end
-function FrameMethods.SetPoint(self, ...) self._points[#self._points + 1] = { ... } end
+function FrameMethods.SetPoint(self, ...)
+  self._points[#self._points + 1] = { ... }
+  local point, _, rel, x, y = ...
+  if point == "TOPLEFT" and rel == "BOTTOMLEFT" then self._left, self._top = x, y end
+end
+-- screen position, in the frame's units (the window move uses it); 1:1 with the screen here
+function FrameMethods.GetLeft(self) return self._left or 100 end
+function FrameMethods.GetTop(self) return self._top or 600 end
+function FrameMethods.GetEffectiveScale() return 1 end
 function FrameMethods.ClearAllPoints(self) self._points = {} end
 function FrameMethods.GetPoint(self) local p = self._points[1]; if p then return p[1], p[2], p[3], p[4], p[5] end end
 function FrameMethods.SetText(self, t) self._text = t end
@@ -112,6 +120,10 @@ function M.load(opts)
   _G.SlashCmdList = {}
   _G.UISpecialFrames = {}
   _G.UIParent = newFrame("Frame", "UIParent")
+  _G.UIParent:SetSize(1920, 1080)
+  M.mouseX, M.mouseY, M.mouseDown = 0, 0, false
+  _G.GetCursorPosition = function() return M.mouseX, M.mouseY end
+  _G.IsMouseButtonDown = function() return M.mouseDown end
   _G.NUM_BAG_SLOTS = 4
   _G.Enum = opts.reagentBag and { BagIndex = { ReagentBag = 5 } } or nil
   _G.NUM_CONTAINER_FRAMES = 13

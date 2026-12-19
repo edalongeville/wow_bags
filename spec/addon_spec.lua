@@ -581,6 +581,32 @@ describe("ForeverBags", function()
     ns.UI.Relayout = orig
   end)
 
+  it("moves the window with the cursor, keeping the grab offset, after a zoom too", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    local f = ns.UI.frame
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 300, 700)
+    ns.UI:Zoom(-1)
+    H.mouseX, H.mouseY, H.mouseDown = 350, 650, true -- 50 right of, 50 below the corner
+    ns.UI.child:GetScript("OnDragStart")(ns.UI.child)
+    H.mouseX, H.mouseY = 351, 650 -- one pixel: the window moves one pixel, no jump
+    f:GetScript("OnUpdate")(f, 0.01)
+    assert.equal(301, f:GetLeft())
+    assert.equal(700, f:GetTop())
+    H.mouseX, H.mouseY = 450, 500
+    f:GetScript("OnUpdate")(f, 0.01)
+    assert.equal(400, f:GetLeft())
+    assert.equal(550, f:GetTop())
+    H.mouseX = 5000 -- stays on the screen
+    f:GetScript("OnUpdate")(f, 0.01)
+    assert.equal(1920 - f:GetWidth(), f:GetLeft())
+    H.mouseX, H.mouseDown = 450, false -- released elsewhere: the move ends and is saved
+    f:GetScript("OnUpdate")(f, 0.01)
+    assert.is_nil(ns.UI.moving)
+    assert.same({ "TOPLEFT", "BOTTOMLEFT", 400, 550 }, ForeverBagsDB.settings.point)
+  end)
+
   it("hides the keyring tab, and falls back to the bags tab, without a keyring", function()
     local ns = setup({ charDB = { tab = "keyring" } })
     ToggleAllBags(); H.runTimers()
