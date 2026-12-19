@@ -536,6 +536,24 @@ describe("ForeverBags", function()
     assert.equal("Bags (2)", tabs[1]:GetText())
   end)
 
+  it("only moves the slots while the window is resized, without refreshing every item", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    local f = ns.UI.frame
+    local updates, footers = 0, 0
+    local orig, origFooter = ns.UI.UpdateButton, ns.UI.UpdateFooter
+    ns.UI.UpdateButton = function(...) updates = updates + 1; return orig(...) end
+    ns.UI.UpdateFooter = function(...) footers = footers + 1; return origFooter(...) end
+    f:SetWidth(f:GetWidth() + 40)
+    f:GetScript("OnSizeChanged")(f)
+    assert.equal(0, updates)
+    assert.equal(0, footers)
+    ns.UI:Relayout() -- a tab change, collapse or search still refreshes the items
+    assert.is_true(updates > 0)
+    assert.is_true(footers > 0)
+    ns.UI.UpdateButton, ns.UI.UpdateFooter = orig, origFooter
+  end)
+
   it("hides the keyring tab, and falls back to the bags tab, without a keyring", function()
     local ns = setup({ charDB = { tab = "keyring" } })
     ToggleAllBags(); H.runTimers()

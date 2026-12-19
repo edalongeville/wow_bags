@@ -276,8 +276,11 @@ end
 ------------------------------------------------------------------------------------------------
 -- Layout: places the shown categories (no re-sort): after a Rebuild, a resize, a collapse, a tab
 -- change or a search.
+-- `resizing` (the window's size changed, nothing else): only positions and sizes move, so the
+-- items, headers and footer are not refreshed again (that cost about half the frame rate while
+-- dragging the corner). A button that was hidden and becomes shown is still refreshed.
 
-function UI:Relayout()
+function UI:Relayout(resizing)
   if not self.cats or not self.frame then return end
   local f = self.frame
   local width = f:GetWidth() - 2 * K.PAD
@@ -300,8 +303,10 @@ function UI:Relayout()
     h:SetPoint("TOPLEFT", self.child, "TOPLEFT", 0, -block.headerY)
     h:SetWidth(lay.width)
     h.toggle:SetTexture(block.collapsed and TEX.PLUS or TEX.MINUS)
-    h.text:SetText(Categories.Title(block.cat))
-    h.value:SetText(block.cat.value and block.cat.value > 0 and Money(block.cat.value) or "")
+    if not resizing then
+      h.text:SetText(Categories.Title(block.cat))
+      h.value:SetText(block.cat.value and block.cat.value > 0 and Money(block.cat.value) or "")
+    end
     h:Show()
     if block.separatorY then
       h.sep:ClearAllPoints()
@@ -317,7 +322,9 @@ function UI:Relayout()
       b:SetScale(scale) -- a button's offsets are in its own (scaled) units
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", self.child, "TOPLEFT", p.x / scale, -p.y / scale)
+      local wasShown = b:IsShown()
       b:Show()
+      if resizing and not wasShown then UI.UpdateButton(b) end
     end
   end
   for i = #lay.blocks + 1, #headers do
@@ -327,8 +334,9 @@ function UI:Relayout()
   for _, b in pairs(UI.Buttons()) do
     if not used[b] then b:Hide() end
   end
+  self:UpdateTabs() -- the labels or icons depend on the width
+  if resizing then return end
   UpdateFoldButton()
-  self:UpdateTabs()
   self:UpdateButtons()
 end
 
