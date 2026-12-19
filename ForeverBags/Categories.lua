@@ -108,6 +108,30 @@ function C.Compare(a, b)
   return a.slot < b.slot
 end
 
+-- The materials tab is sorted by name (v0.15.7): materials are looked up by name, not by quality.
+C.BY_NAME = { materials = true, locked_materials = true }
+
+function C.CompareByName(a, b)
+  local ia, ib = a.item, b.item
+  if ia and not ib then return true end
+  if ib and not ia then return false end
+  if ia then
+    local na, nb = (ia.name or ""):lower(), (ib.name or ""):lower()
+    if na ~= nb then return na < nb end
+    local ka, kb = ia.count or 1, ib.count or 1
+    if ka ~= kb then return ka > kb end
+  end
+  if a.bag ~= b.bag then return a.bag < b.bag end
+  return a.slot < b.slot
+end
+
+-- A quiver (family bit 1, arrows) or an ammo pouch (bit 2, bullets): its free slots are shown in
+-- the Ammunition category, after the ammo, so a hunter sees how many slots to refill (v0.15.7).
+function C.IsAmmoBag(family)
+  family = family or 0
+  return family > 0 and family % 4 ~= 0
+end
+
 -- Builds the categories to show.
 --   bags:  ordered list of { bag = id, size = n, family = 0 for a normal bag, name = "..." }
 --   slots: list of { bag = id, slot = n, item = nil (empty) or {
@@ -120,10 +144,12 @@ end
 -- Categories without a slot are left out, a full special bag's included.
 -- `value` is the total vendor sell price (stacks counted) of the categories in C.VALUED.
 function C.Build(bags, slots)
-  local special, specialOf, keyBag = {}, {}, nil
+  local special, specialOf, keyBag, ammoBag = {}, {}, nil, {}
   for _, b in ipairs(bags) do
     if b.keyring then
       keyBag = b.bag -- the keyring is its own category: its items and its free slots
+    elseif C.IsAmmoBag(b.family) then
+      ammoBag[b.bag] = true
     elseif (b.family or 0) ~= 0 then
       local name = b.name or L["Special bag"]
       local key = "bag:" .. name
@@ -154,6 +180,8 @@ function C.Build(bags, slots)
     elseif rec.item then
       local key = C.Classify(rec.item)
       add(key, C.TITLES[key], rec)
+    elseif ammoBag[rec.bag] then
+      add("ammo", C.TITLES.ammo, rec)
     elseif specialOf[rec.bag] then
       local g = specialOf[rec.bag]
       g.slots[#g.slots + 1] = rec
@@ -165,11 +193,11 @@ function C.Build(bags, slots)
   local out = {}
   local function emit(g)
     if not g then return end
-    table.sort(g.slots, C.Compare)
+    table.sort(g.slots, C.BY_NAME[g.key] and C.CompareByName or C.Compare)
     if C.VALUED[g.key] then
       local value = 0
       for _, rec in ipairs(g.slots) do
-        value = value + (rec.item.sellPrice or 0) * (rec.item.count or 1)
+        if rec.item then value = value + (rec.item.sellPrice or 0) * (rec.item.count or 1) end
       end
       g.value = value
     end

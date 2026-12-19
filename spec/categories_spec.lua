@@ -133,6 +133,44 @@ describe("Categories.Build", function()
     for i, c in ipairs(full) do k[i] = c.key end
     assert.same({ "consumables", "ammo" }, k)
   end)
+
+  it("puts the free slots of a quiver or ammo pouch in Ammunition, after the ammo", function()
+    local ac = C.Build({
+      { bag = 0, size = 2, family = 0 },
+      { bag = 1, size = 3, family = 1, name = "Quiver" },
+      { bag = 2, size = 1, family = 2, name = "Ammo Pouch" },
+    }, {
+      { bag = 0, slot = 1, item = { classID = CL.Projectile, quality = 1, count = 200, sellPrice = 1 } },
+      { bag = 0, slot = 2 },
+      { bag = 1, slot = 1 },
+      { bag = 1, slot = 2, item = { classID = CL.Projectile, quality = 1, count = 200, sellPrice = 1 } },
+      { bag = 1, slot = 3 },
+      { bag = 2, slot = 1 },
+    })
+    local k = {}
+    for i, c in ipairs(ac) do k[i] = c.key end
+    assert.same({ "ammo", "empty" }, k) -- no Quiver / Ammo Pouch category
+    local ammo = ac[1]
+    assert.equal("Ammunition (5)", C.Title(ammo))
+    assert.is_truthy(ammo.slots[1].item)
+    assert.is_truthy(ammo.slots[2].item)
+    assert.is_nil(ammo.slots[3].item)
+    assert.equal(400, ammo.value)
+    assert.equal(1, #ac[2].slots) -- the normal bag's free slot stays in Empty slots
+    assert.is_false(C.IsAmmoBag(-1)) -- the reagent bag
+    assert.is_false(C.IsAmmoBag(32))
+  end)
+
+  it("sorts the materials tab by name", function()
+    local mc = C.Build({ { bag = 0, size = 3, family = 0 } }, {
+      { bag = 0, slot = 1, item = { classID = CL.Tradegoods, quality = 2, name = "Silk Cloth" } },
+      { bag = 0, slot = 2, item = { classID = CL.Tradegoods, quality = 1, name = "copper Bar" } },
+      { bag = 0, slot = 3, item = { classID = CL.Tradegoods, quality = 3, name = "Light Feather" } },
+    })
+    local names = {}
+    for i, rec in ipairs(mc[1].slots) do names[i] = rec.item.name end
+    assert.same({ "copper Bar", "Light Feather", "Silk Cloth" }, names)
+  end)
 end)
 
 describe("Categories.Compare", function()
