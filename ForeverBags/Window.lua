@@ -292,9 +292,16 @@ local function CreateGrip(f)
   grip:RegisterForDrag("LeftButton")
   local function stop()
     f:StopMovingOrSizing()
+    if UI.sizing then
+      UI.sizing, UI.sizeDirty = false, false
+      if f:IsShown() then UI:Relayout(true) end -- the final layout, at the size kept
+    end
     UI:SaveGeometry()
   end
-  grip:SetScript("OnDragStart", function() f:StartSizing("BOTTOMRIGHT") end)
+  grip:SetScript("OnDragStart", function()
+    UI.sizing, UI.sizeWait = true, 0
+    f:StartSizing("BOTTOMRIGHT")
+  end)
   grip:SetScript("OnDragStop", stop)
   grip:SetScript("OnMouseUp", stop) -- also ends a sizing whose release was missed
 end
@@ -340,7 +347,12 @@ function UI:Create()
     frame:StopMovingOrSizing()
     UI:SaveGeometry()
   end)
-  f:SetScript("OnSizeChanged", function() if f:IsShown() then UI:Relayout(true) end end)
+  -- While the corner is dragged, the layout follows at most every K.SIZE_STEP seconds (see the
+  -- OnUpdate below) instead of on every frame; the grip's release lays it out once more.
+  f:SetScript("OnSizeChanged", function()
+    if not f:IsShown() then return end
+    if UI.sizing then UI.sizeDirty = true else UI:Relayout(true) end
+  end)
   f:SetScript("OnShow", function() UI:Rebuild() end)
   f:SetScript("OnHide", function()
     UI:SetLockMode(false)
@@ -353,6 +365,13 @@ function UI:Create()
   -- deferred re-sort (see UI:Frozen): applied once nothing holds the layout still
   local wait = 0
   f:SetScript("OnUpdate", function(_, elapsed)
+    if UI.sizing then
+      UI.sizeWait = (UI.sizeWait or 0) + elapsed
+      if UI.sizeDirty and UI.sizeWait >= K.SIZE_STEP then
+        UI.sizeWait, UI.sizeDirty = 0, false
+        UI:Relayout(true)
+      end
+    end
     if not UI.pendingRebuild then return end
     wait = wait + elapsed
     if wait < 0.2 then return end

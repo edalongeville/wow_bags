@@ -554,6 +554,33 @@ describe("ForeverBags", function()
     ns.UI.UpdateButton, ns.UI.UpdateFooter = orig, origFooter
   end)
 
+  it("lays the window out a few times a second while the corner is dragged, then once at the end", function()
+    local ns = setup()
+    ToggleAllBags(); H.runTimers()
+    local f = ns.UI.frame
+    local grip
+    for _, h in ipairs(H.frames) do
+      if h:GetParent() == f and h:GetScript("OnDragStart") and h:GetScript("OnDragStop") and h ~= f.child then grip = h end
+    end
+    local n, orig = 0, ns.UI.Relayout
+    ns.UI.Relayout = function(...) n = n + 1; return orig(...) end
+    grip:GetScript("OnDragStart")(grip)
+    for _ = 1, 10 do -- ten frames of drag in 0.1 s
+      f:SetWidth(f:GetWidth() + 2)
+      f:GetScript("OnSizeChanged")(f)
+      f:GetScript("OnUpdate")(f, 0.01)
+    end
+    assert.equal(0, n)
+    f:GetScript("OnUpdate")(f, 0.1)
+    assert.equal(1, n)
+    grip:GetScript("OnDragStop")(grip)
+    assert.equal(2, n)
+    f:SetWidth(f:GetWidth() + 2) -- not dragging: at once
+    f:GetScript("OnSizeChanged")(f)
+    assert.equal(3, n)
+    ns.UI.Relayout = orig
+  end)
+
   it("hides the keyring tab, and falls back to the bags tab, without a keyring", function()
     local ns = setup({ charDB = { tab = "keyring" } })
     ToggleAllBags(); H.runTimers()

@@ -98,6 +98,7 @@ ns.K = {
   MIN_W = 260, MIN_H = 160, -- 260: the four icon tabs, the search row and the close button fit
   TAB_ICON_W = 30,    -- a tab shown as an icon
   TAB_CLOSE = 36,     -- room kept free at the right of the tabs for the close button
+  SIZE_STEP = 0.15,   -- seconds between two layouts while the corner is dragged
   -- the lock texture has wide transparent margins: these sizes give a clearly visible padlock
   LOCK_BADGE = 26,    -- on an item (37 px button, scaled with it) and on the sell-junk cover
   LOCK_BUTTON = 30,   -- left of the search field
