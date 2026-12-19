@@ -43,17 +43,32 @@ function ns.AnyBagOpen()
   return false
 end
 
+-- A concealed window is invisible but still shown, so it must also stay off screen and ignore the
+-- mouse: when the game anchored it back on screen (its own layout code), its invisible item
+-- buttons sat over our window and caught clicks and drags, which picked items up (v0.15.6). Any
+-- later SetPoint by the game sends it off screen again.
+local concealed, placing = {}, false
 local function Conceal(cf)
+  concealed[cf] = true
   cf:SetAlpha(0)
   if cf.SetClampedToScreen then cf:SetClampedToScreen(false) end
+  if cf.EnableMouse then cf:EnableMouse(false) end
+  placing = true
   cf:ClearAllPoints()
   cf:SetPoint("TOPRIGHT", UIParent, "TOPLEFT", -5000, 5000)
+  placing = false
+end
+
+local function Reveal(cf)
+  concealed[cf] = nil
+  cf:SetAlpha(1)
+  if cf.EnableMouse then cf:EnableMouse(true) end
 end
 
 local function ConcealOpen()
   for _, cf in ipairs(ContainerFrames()) do
     if cf:IsShown() then
-      if Managed(cf) then Conceal(cf) else cf:SetAlpha(1) end
+      if Managed(cf) then Conceal(cf) else Reveal(cf) end
     end
   end
 end
@@ -84,12 +99,15 @@ local function HookContainerFrames()
     if not hooked[cf] then
       hooked[cf] = true
       cf:HookScript("OnShow", function(self)
-        if Managed(self) then Conceal(self) else self:SetAlpha(1) end
+        if Managed(self) then Conceal(self) else Reveal(self) end
         QueueSync()
       end)
       cf:HookScript("OnHide", function(self)
-        self:SetAlpha(1)
+        Reveal(self)
         QueueSync()
+      end)
+      hooksecurefunc(cf, "SetPoint", function(self)
+        if concealed[self] and not placing then Conceal(self) end
       end)
     end
   end
@@ -128,9 +146,11 @@ end
 function ns.GameBagsStatus()
   local lines = {}
   for _, cf in ipairs(ContainerFrames()) do
-    lines[#lines + 1] = string.format("  %s id=%s shown=%s managed=%s hooked=%s", tostring(cf:GetName()),
-      tostring(cf:GetID()), tostring(cf:IsShown()), tostring(Managed(cf) and true or false),
-      tostring(hooked[cf] or false))
+    lines[#lines + 1] = string.format("  %s id=%s shown=%s managed=%s hooked=%s concealed=%s left=%s top=%s",
+      tostring(cf:GetName()), tostring(cf:GetID()), tostring(cf:IsShown()), tostring(Managed(cf) and true or false),
+      tostring(hooked[cf] or false), tostring(concealed[cf] or false),
+      tostring(cf.GetLeft and math.floor((cf:GetLeft() or 0) + 0.5)),
+      tostring(cf.GetTop and math.floor((cf:GetTop() or 0) + 0.5)))
   end
   return lines
 end

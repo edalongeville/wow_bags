@@ -617,6 +617,28 @@ describe("ForeverBags", function()
     assert.same({ "TOPLEFT", "BOTTOMLEFT", 400, 550 }, ForeverBagsDB.settings.point)
   end)
 
+  it("keeps a concealed game bag window off screen and away from the mouse", function()
+    local ns = setup({ combined = true })
+    ToggleAllBags(); H.runTimers()
+    local cf = ContainerFrameCombinedBags
+    assert.equal(0, cf._alpha)
+    assert.is_false(cf._mouse)
+    -- the game anchors it back on screen: sent off screen again
+    cf:ClearAllPoints()
+    cf:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 100)
+    local point, _, _, x, y = cf:GetPoint()
+    assert.equal("TOPRIGHT", point)
+    assert.equal(-5000, x)
+    assert.equal(5000, y)
+    ToggleAllBags(); H.runTimers()
+    assert.equal(1, cf._alpha)
+    assert.is_true(cf._mouse)
+    cf:ClearAllPoints()
+    cf:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 100) -- not concealed: left alone
+    assert.equal("BOTTOMRIGHT", (cf:GetPoint()))
+    assert.is_truthy(ns)
+  end)
+
   it("hides the keyring tab, and falls back to the bags tab, without a keyring", function()
     local ns = setup({ charDB = { tab = "keyring" } })
     ToggleAllBags(); H.runTimers()

@@ -41,6 +41,7 @@ function FrameMethods.RegisterEvent(self, e)
   if e == "UNKNOWN_EVENT" then error("unknown event") end
   M.events[e] = self
 end
+function FrameMethods.EnableMouse(self, on) self._mouse = on and true or false end
 function FrameMethods.UnregisterEvent(self, e) if M.events[e] == self then M.events[e] = nil end end
 function FrameMethods.Show(self)
   local was = self._shown
