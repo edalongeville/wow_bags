@@ -40,6 +40,14 @@ C.TITLES = {
 
 -- Tabs (fixed): quest items, materials (with the special bags' free slots), and everything else.
 -- Locked items go to the tab of their own category, in a Locked category shown first there.
+-- Categories whose title line shows the total vendor sell price: what can be sold. Not the locked
+-- items (kept on purpose), the quest items, the keyring, the special bags' free slots, nor the
+-- empty slots.
+C.VALUED = {
+  gear_bound = true, gear_tradable = true, consumables = true, materials = true, ammo = true,
+  other = true, trash = true,
+}
+
 C.TABS = { "bags", "materials", "quests", "keyring" }
 local TAB_OF = {
   quest_usable = "quests", quest_start = "quests", quest = "quests", locked_quests = "quests",
@@ -110,7 +118,7 @@ end
 -- quiver, reagent bag…) gets a category holding only its free slots, titled with its total
 -- number of slots (`total`, free or not); special bags of the same name share one category.
 -- Categories without a slot are left out, a full special bag's included.
--- `value` is the trash's total sell price.
+-- `value` is the total vendor sell price (stacks counted) of the categories in C.VALUED.
 function C.Build(bags, slots)
   local special, specialOf, keyBag = {}, {}, nil
   for _, b in ipairs(bags) do
@@ -158,7 +166,7 @@ function C.Build(bags, slots)
   local function emit(g)
     if not g then return end
     table.sort(g.slots, C.Compare)
-    if g.key == "trash" then
+    if C.VALUED[g.key] then
       local value = 0
       for _, rec in ipairs(g.slots) do
         value = value + (rec.item.sellPrice or 0) * (rec.item.count or 1)

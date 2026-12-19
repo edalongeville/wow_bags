@@ -46,7 +46,9 @@ Display order:
 8. **Materials** (*Matériaux*): the game's "Trade Goods" item class (*Artisanat*), i.e. crafting materials such as ore, bars, herbs, cloth and leather Also every item whose tooltip says "Crafting Reagent" (*Composant d'artisanat*, the `isCraftingReagent` return of `GetItemInfo`), even when its class is another one, e.g. the Light Feather (class Reagent) *(v0.12.3)*.
 9. **Ammunition** (*Munitions*): the Projectile class, when it sits in a normal bag
 10. **Other** (*Divers*): the catch-all, so every item always has a category (recipes, keys, containers, hearthstone, miscellaneous, and items not in the client cache yet)
-11. **Trash** (*Camelote*): every grey (Poor quality) item, grey gear included. The title line also shows the total vendor sell price of its contents, with stacks counted
+11. **Trash** (*Camelote*): every grey (Poor quality) item, grey gear included. The title line also shows the total vendor sell price of its contents, with stacks counted *(v0.15.0: every category that can be sold shows it, see below)*
+
+**Sell values** *(v0.15.0)*: the title line of gear (bound and tradable), consumables, materials, ammunition, other and trash shows the total vendor sell price of its contents, stacks counted, on the right, in coins; nothing when it is 0. Not shown for locked items (kept on purpose), quest items, the keyring, the special bags' free slots, the empty slots or the search results. It is the vendor price: auction value is another matter.
 12. **One category per special bag**, in bag order, named after the bag: its free slots only (see below) *(v0.4.0)*
 13. **Empty slots** (*Emplacements libres*): every empty slot of the normal bags, always last
 
